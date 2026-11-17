@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+TRUEN 인턴 평가 Project 3의 NVR 샘플 앱이다. Flutter로 화면을 그리고, 영상 재생은 iOS 네이티브(AVPlayer)가 맡는다. iOS 전용이며 최소 iOS 15다. 문서와 화면 문구는 한국어로 쓴다.
+
+## 먼저 읽을 문서
+
+작업에 해당하는 문서를 읽고 시작한다. 같은 내용을 두 문서에 쓰지 않으므로, 각 문서가 맡은 것은 그 문서에서만 찾는다.
+
+| 문서 | 맡은 것 | 읽는 때 |
+|---|---|---|
+| `GLOSSARY.md` | 용어. 화면 문구와 코드 이름이 따른다 | 문구·이름을 정할 때마다 |
+| `docs/spec/` | 화면·기능별 동작 계약과 완료 기준(F-번호), 모의 데이터 모양 | 기능을 구현하거나 확인할 때. `00-공통.md`부터 |
+| `docs/design/tokens.md` | 색·글자·간격 값, 조작 규칙(오버레이, 타임라인, 배지) | 화면을 그릴 때 |
+| `docs/adr/` | 구조 결정의 이유 | 결정을 바꾸고 싶을 때 |
+| `README.md` | 범위: 실제로 동작하는 것, 모의 데이터, 만들지 않는 것 | 기능을 더하거나 뺄지 판단할 때 |
+| `docs/구현/` | 기술 방식: `영상-소스.md`(HLS 구성, 시각 → 재생 위치), `녹화.md`, `플랫폼-채널.md`(Flutter↔Native 채널, 최소 iOS·API 표), `측정.md` | 그 영역을 구현할 때 |
+| `tools/README.md` | 시연용 Mac mini 도구(실시간 송출, 관리자 페이지, APNs 발송, 보안 원칙) | `tools/`를 만들 때 |
+
+과제 진행 관리(시연 시나리오, 정하지 않은 것 목록, 진행 상황)는 저장소 밖 Obsidian 볼트의 구현 계획에 있다: `/Users/snmac/Library/Mobile Documents/iCloud~md~obsidian/Documents/Truen Vault/인턴평가-NVR 앱/Project3. NVR 샘플앱 구현/NVR 샘플 앱 구현 계획.md`.
+
+## 화면 설계(Figma)
+
+- 파일 'NVR 앱 핵심 화면 설계'(fileKey `aU9CzNLwA6WpgULDU2H1Fg`). '화면' 페이지에 화면 ①~㉚, '설계' 페이지에 토큰 변수와 컴포넌트가 있다.
+- 화면별 Figma 노드 id는 `docs/spec/` 각 파일의 화면 표에 있다. 치수·색·글자는 그 노드에서 읽는다(figwright `get_design_context`). 스크린샷으로 값을 재지 않는다.
+- Figma 컴포넌트는 안쪽 여백이 있어 틀 사이 숫자와 보이는 간격이 다르다. tokens.md가 "보이는 간격"으로 정한 값은 그대로 맞춘다.
+- iOS가 그리는 요소(상태 막대, 권한 창, 알림)는 Figma에서 iOS 27 키트로 그렸다. 앱에서 따로 만들지 않는다.
+
+## 구현 원칙
+
+- **화면 UI는 Flutter로 그린다.** 네이티브는 영상 재생 영역(재생, 스냅샷, 녹화, 연결 시간 측정)과 Flutter로 할 수 없는 일(APNs 알림 콜백)에만 쓴다. iOS 네이티브 UI 컴포넌트를 끼우는 방식은 쓰지 않는다.
+- Cupertino 위젯은 `cupertino_ui` 패키지(flutter.dev)를 쓴다. 풀다운 메뉴는 `CupertinoMenuAnchor`다.
+- Flutter↔Native는 플레이어 채널과 알림 채널 두 갈래다(`docs/구현/플랫폼-채널.md`). 4분할은 플레이어 ID로 채널을 구분한다.
+- 실제 장비나 별도 서버가 필요한 기능은 화면도 만들지 않는다(`README.md` 「만들지 않는 것」).
+
+## 명령
+
+Flutter 3.50.0으로 만든 프로젝트다. 전역 `flutter`(3.47.9)는 pubspec의 Dart ≥3.14 조건을 맞추지 못하므로 fvm으로 실행한다.
+
+```sh
+fvm flutter pub get
+fvm flutter analyze
+fvm flutter test
+fvm flutter run -d <기기 id>   # 기기 목록: fvm flutter devices
+fvm flutter run --dart-define=MEASURE=true   # 측정 모드(연결 시간 표시)
+```
+
+Dart·Flutter 코드를 바꾼 뒤에는 실행 중인 앱에 hot reload 또는 hot restart를 한다. 네이티브(Swift) 코드를 바꿨으면 앱을 다시 빌드한다.
+
+## 문서를 고칠 때
+
+- 결정이 바뀌면 맡은 문서 하나를 고친다: 동작은 `docs/spec/`, 값과 조작 규칙은 tokens.md, 기술 방식은 `docs/구현/`, 범위는 README.md, 새 용어는 GLOSSARY.md. 이유가 남을 만한 구조 결정이면 `docs/adr/`에 새 번호로 쓴다.
+- 문서에는 지금 상태만 적는다. 이전 값은 남기지 않는다(이유는 ADR에).
+- 작업을 마치면 볼트 구현 계획의 진행 상황을 갱신하고, 정한 미정 사항은 그 목록에서 지운다.
+- 파일 이름은 NFC로 저장한다(한글 자모가 분리된 NFD 이름은 Obsidian 링크가 깨진다).
+
+## 건드리지 않는 것
+
+- `.obsidian/`: 사용자의 Obsidian 설정이다.
+- APNs 키(`*.p8`)와 `tools/**/secrets/`: 저장소에 두지 않는다(ADR 0002, `.gitignore`).
+- Git: 원격은 private 저장소 `SNMac/nvr_sample`이다. 커밋과 push는 사용자가 요청할 때만 한다.
+
+## Agent skills
+
+### Issue tracker
+
+이슈와 스펙은 이 저장소의 GitHub Issues에 둔다(`gh` CLI). `docs/agents/issue-tracker.md` 참고.
+
+### Triage labels
+
+기본 다섯 역할 이름을 라벨 문자열로 그대로 쓴다(`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). `docs/agents/triage-labels.md` 참고.
+
+### Domain docs
+
+단일 컨텍스트: 루트 `GLOSSARY.md`와 `docs/adr/`. `docs/agents/domain.md` 참고.
