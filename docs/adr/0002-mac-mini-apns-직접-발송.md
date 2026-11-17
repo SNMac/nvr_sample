@@ -7,6 +7,6 @@ Firebase Cloud Messaging(FCM)을 거치는 방식도 택하지 않았다. iOS �
 ## Consequences
 
 - 유료 Apple Developer Program 계정의 APNs 키(.p8)와 Push Notifications 기능이 필요하다.
-- 앱 화면에 "테스트 알림 보내기" 같은 시연용 버튼을 두지 않는다. 발송은 Mac mini의 127.0.0.1 전용 관리자 페이지(`tools/`)에서 한다.
+- 앱 화면에 "테스트 알림 보내기" 같은 시연용 버튼을 두지 않는다. 발송은 Mac mini 관리자 페이지(`tools/`)에서 한다. 기본은 127.0.0.1에서만 열리고, 원격 모드에서도 같은 Wi‑Fi 서브넷에서만 열린다.
 - APNs 키는 유일한 비밀 정보라 저장소 밖에 두고 `.gitignore`로 막는다.
 - 알림의 알람 시각은 보낸 순간이고, 그 영상은 오늘 타임라인에 있다(ADR 0004).

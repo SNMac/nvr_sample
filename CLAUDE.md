@@ -40,9 +40,12 @@ Flutter 3.50.0으로 만든 프로젝트다. 전역 `flutter`(3.47.9)는 pubspec
 fvm flutter pub get
 fvm flutter analyze
 fvm flutter test
-fvm flutter run -d <기기 id>   # 기기 목록: fvm flutter devices
+fvm flutter run -d <기기 id> --dart-define=NVR_HOST=<Mac mini Wi‑Fi 주소>:8080   # 기기 목록: fvm flutter devices
 fvm flutter run --dart-define=MEASURE=true   # 측정 모드(연결 시간 표시)
 ```
+
+Mac mini 도구(`tools/nvr/`, Swift)는 `cd tools/nvr && swift run nvr`로 켠다. 옵션과 파일 위치는 `tools/README.md`.
+
 
 Dart·Flutter 코드를 바꾼 뒤에는 실행 중인 앱에 hot reload 또는 hot restart를 한다. 네이티브(Swift) 코드를 바꿨으면 앱을 다시 빌드한다.
 
@@ -57,7 +60,24 @@ Dart·Flutter 코드를 바꾼 뒤에는 실행 중인 앱에 hot reload 또는 
 
 - `.obsidian/`: 사용자의 Obsidian 설정이다.
 - APNs 키(`*.p8`)와 `tools/**/secrets/`: 저장소에 두지 않는다(ADR 0002, `.gitignore`).
-- Git: 원격은 private 저장소 `SNMac/nvr_sample`이다. 커밋과 push는 사용자가 요청할 때만 한다.
+
+## Git
+
+회사 Git Flow 규칙 중 개발 흐름만 쓴다. 공용 브랜치 `develop`에서 작업 브랜치를 만들고, 끝나면 rebase한 뒤 리뷰를 거쳐 `develop`으로 병합하고, 병합한 작업 브랜치는 지운다. 이 앱은 배포하지 않으므로 배포에 딸린 것(`master`·`release`·`bugfix`·`hotfix` 브랜치, 버저닝, 태깅)은 쓰지 않는다.
+
+- 원격은 private 저장소 `SNMac/nvr_sample`이다. 커밋과 push는 사용자가 요청할 때만 한다.
+- **`develop`**: 기본 브랜치이자 통합 브랜치. 작업 브랜치는 모두 여기서 나와 여기로 들어간다.
+- **`main`**: 큰 단위가 끝났을 때(예: Mac mini 서버 코드 완성) 사용자가 `develop`을 병합한다. 작업 브랜치를 `main`에서 만들거나 `main`으로 병합하지 않는다.
+- **작업 브랜치**: `develop`에서 `feature/{기능명}_snmac`으로 만든다. 기능명은 짧은 영어 kebab-case다(예: `feature/live-hls-ch1_snmac`). 기능 추가가 아닌 수정·문서 작업도 이 형식을 쓴다.
+- **병합**:
+  1. `develop`을 pull하고 작업 브랜치를 `develop`으로 rebase한 뒤 `git push -f`
+  2. `develop`으로 GitHub PR을 연다. 모든 병합은 PR로 한다. 리뷰어가 없으므로 `/mattpocock-skills:code-review`로 검토한 뒤 직접 병합한다(merge commit). 기본 제공 `/code-review`가 아니다
+  3. 병합 후 작업 브랜치를 로컬과 원격에서 지운다
+- **커밋 메시지**: `<type>(<범위>): <한국어 요약>`
+  - type: `feat`(기능), `fix`(버그), `docs`(문서), `style`(포매팅), `refactor`(동작 변화 없는 구조 개선), `test`(테스트), `chore`(패키지 등 기타)
+  - 범위: 앱은 `iOS`, Mac mini 도구는 `tools`. 문서만 바꾸면 범위 없이 `docs: ...`
+  - `fix`는 GitHub 이슈 번호를 요약 앞에 `#번호;`로 적는다: `fix(iOS): #12; 4분할 녹화 시각 어긋남 수정`
+  - 예: `feat(tools): 채널별 라이브 HLS 송출`, `docs: ADR 0006 VOD를 Mac mini에서 내보냄`
 
 ## Agent skills
 
