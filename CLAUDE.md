@@ -73,6 +73,9 @@ Dart·Flutter 코드를 바꾼 뒤에는 실행 중인 앱에 hot reload 또는 
   1. `develop`을 pull하고 작업 브랜치를 `develop`으로 rebase한 뒤 `git push -f`
   2. `develop`으로 GitHub PR을 연다. 모든 병합은 PR로 한다. 리뷰어가 없으므로 `/mattpocock-skills:code-review`로 검토한 뒤 직접 병합한다(merge commit). 기본 제공 `/code-review`가 아니다
   3. 병합 후 작업 브랜치를 로컬과 원격에서 지운다
+- **티켓과 PR**: 티켓(GitHub 이슈) 하나에 작업 브랜치 하나, PR 하나가 기본이다. PR 본문에 `Closes #번호`를 써서 병합하면 이슈가 닫히게 한다.
+  - PR 하나가 여러 티켓을 닫아도 된다. 묶는 티켓은 차단 관계로 이어져 있거나 같은 부분을 고치는 작은 티켓이어야 한다. PR 본문에 티켓마다 `Closes #번호`를 쓰고, 각 티켓의 완료 기준을 체크한다.
+  - 사람 티켓(`ready-for-human`)은 저장소에 남길 것이 없으면 PR 없이 이슈만 닫는다. 결과가 저장소에 들어가야 하면 그 결과를 쓰는 티켓의 PR에 함께 넣는다.
 - **커밋 메시지**: `<type>(<범위>): <한국어 요약>`
   - type: `feat`(기능), `fix`(버그), `docs`(문서), `style`(포매팅), `refactor`(동작 변화 없는 구조 개선), `test`(테스트), `chore`(패키지 등 기타)
   - 범위: 앱은 `iOS`, Mac mini 도구는 `tools`. 문서만 바꾸면 범위 없이 `docs: ...`
