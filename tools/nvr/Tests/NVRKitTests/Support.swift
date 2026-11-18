@@ -43,15 +43,28 @@ struct TestEnvironment {
             """)
     }
 
+    /// 가짜 ffmpeg를 SIGTERM을 받고 `seconds`초 뒤에야 끝나는 것으로 바꾼다(정리가 느린 ffmpeg).
+    func useSlowStoppingFFmpeg(seconds: Double) throws {
+        try writeFakeFFmpeg("""
+            trap 'kill $child 2>/dev/null; sleep \(seconds); exit 0' TERM INT
+            while :; do
+              sleep 1 >/dev/null 2>&1 &
+              child=$!
+              wait $child
+            done
+            """)
+    }
+
     /// 가짜 ffmpeg를 인자를 기록한 뒤 곧바로 끝나는 것으로 바꾼다(켜자마자 죽는 ffmpeg).
     func useExitingFFmpeg() throws {
         try writeFakeFFmpeg("exit 1")
     }
 
+    /// 인자 기록은 임시 파일에 다 쓴 뒤 이름을 바꾼다. 테스트가 쓰는 도중의 기록을 읽지 않도록.
     private func writeFakeFFmpeg(_ body: String) throws {
         let script = """
             #!/bin/sh
-            printf '%s\\n' "$@" > "\(argsLog.path)/$$.args"
+            printf '%s\\n' "$@" > "\(argsLog.path)/$$.tmp" && mv "\(argsLog.path)/$$.tmp" "\(argsLog.path)/$$.args"
             \(body)
             """
         try Data(script.utf8).write(to: fakeFFmpeg)

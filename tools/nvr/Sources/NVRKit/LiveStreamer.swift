@@ -26,7 +26,8 @@ enum ChannelStatus: Sendable, Equatable {
 final class LiveStreamer: @unchecked Sendable {
     private struct Running {
         let process: Process
-        let exited: DispatchSemaphore
+        /// 프로세스가 끝나면 풀린다. 정지와 다시 시작이 함께 기다릴 수 있도록 그룹을 쓴다.
+        let exited: DispatchGroup
         let startedAt: ContinuousClock.Instant
     }
 
@@ -61,28 +62,39 @@ final class LiveStreamer: @unchecked Sendable {
     }
 
     /// 멈춘 채널을 다시 띄운다. 모르는 채널이면 false.
+    /// 멈추는 중인 이전 ffmpeg가 아직 살아 있으면 끝날 때까지 기다린 뒤 띄운다.
+    /// 두 ffmpeg가 같은 목록에 쓰면 목록이 꼬이기 때문이다. 기다리는 동안 큐는 쥐지 않는다.
     func start(_ path: String) -> Bool {
-        control.sync {
-            guard let slot = slots[path] else { return false }
-            guard !stopping, slot.status != .streaming else { return true }
-            slots[path]?.generation += 1
-            slots[path]?.quickExits = 0
-            launchOrRecordFailure(path)
-            return true
+        enum Step { case unknown, done, wait(DispatchGroup) }
+        while true {
+            let step: Step = control.sync {
+                guard let slot = slots[path] else { return .unknown }
+                guard !stopping, slot.status != .streaming else { return .done }
+                if let previous = slot.running { return .wait(previous.exited) }
+                slots[path]?.generation += 1
+                slots[path]?.quickExits = 0
+                launchOrRecordFailure(path)
+                return .done
+            }
+            switch step {
+            case .unknown: return false
+            case .done: return true
+            case .wait(let exited): _ = exited.wait(timeout: .now() + 7)
+            }
         }
     }
 
     /// 채널 하나의 ffmpeg를 끝내고 끝날 때까지 기다린다. 다시 띄우지 않는다. 모르는 채널이면 false.
-    /// 끝날 때까지 큐를 쥐고 기다린다. 그사이 온 다시 시작이 새 ffmpeg를 먼저 띄워
-    /// 두 ffmpeg가 같은 목록에 쓰는 일을 막는다(SIGTERM이면 보통 1초 안에 끝난다).
+    /// 기다리는 동안 큐를 쥐지 않는다. 쥐면 다른 채널의 상태 읽기(실시간 목록 요청)까지 막힌다.
     func stop(_ path: String) -> Bool {
-        control.sync {
-            guard slots[path] != nil else { return false }
+        let found: (Bool, Running?) = control.sync {
+            guard slots[path] != nil else { return (false, nil) }
             slots[path]?.generation += 1
             slots[path]?.status = .stoppedByAdmin
-            if let running = slots[path]?.running { Self.terminate([running]) }
-            return true
+            return (true, slots[path]?.running)
         }
+        if let running = found.1 { Self.terminate([running]) }
+        return found.0
     }
 
     func status(_ path: String) -> ChannelStatus? {
@@ -91,10 +103,11 @@ final class LiveStreamer: @unchecked Sendable {
 
     /// 모든 ffmpeg를 끝내고 기다린다. 이 뒤로는 아무것도 다시 띄우지 않는다.
     func stopAll() {
-        control.sync {
+        let running: [Running] = control.sync {
             stopping = true
-            Self.terminate(slots.values.compactMap(\.running))
+            return slots.values.compactMap(\.running)
         }
+        Self.terminate(running)
     }
 
     // MARK: - control 큐 안에서만 부른다
@@ -110,13 +123,19 @@ final class LiveStreamer: @unchecked Sendable {
         process.executableURL = URL(fileURLWithPath: ffmpegPath)
         process.arguments = LiveStreamArguments.make(source: channel.source, outputDirectory: outputDirectory)
         process.standardInput = FileHandle.nullDevice
-        let exited = DispatchSemaphore(value: 0)
+        let exited = DispatchGroup()
+        exited.enter()
         process.terminationHandler = { [weak self] process in
-            exited.signal()
-            guard let self else { return }
-            self.control.async { self.handleExit(path, process) }
+            // 상태 정리를 먼저 큐에 넣고 그룹을 푼다. 기다리던 다시 시작이 큐에 들어갈 때는 정리가 끝나 있다.
+            if let self { self.control.async { self.handleExit(path, process) } }
+            exited.leave()
         }
-        try process.run()
+        do {
+            try process.run()
+        } catch {
+            exited.leave()
+            throw error
+        }
         slots[path]?.running = Running(process: process, exited: exited, startedAt: .now)
         slots[path]?.status = .streaming
     }
@@ -207,13 +226,13 @@ enum LiveStreamArguments {
             "-filter_complex", filter,
             "-map", "[v1080]", "-map", "[v480]",
             // 하드웨어 H.265 인코더(ADR 0009). 7채널 × 2화질을 실시간으로 감당하는 것은 이것뿐이다.
-            // 실시간 모드로 프레임을 오래 쥐지 않게 해 OSD와 program_date_time의 차이를 줄인다(B 프레임 없음).
-            // AVPlayer는 hvc1 태그의 HEVC만 재생한다.
-            "-c:v", encoder, "-realtime", "1", "-profile:v", "main", "-tag:v", "hvc1",
+            // 실시간 모드와 B 프레임 없음으로 인코더가 프레임을 오래 쥐지 않게 해 OSD와 program_date_time의
+            // 차이를 줄인다. AVPlayer는 hvc1 태그의 HEVC만 재생한다.
+            "-c:v", encoder, "-realtime", "1", "-bf", "0", "-profile:v", "main", "-tag:v", "hvc1",
             "-pix_fmt", "yuv420p",
             "-b:v:0", "4M", "-maxrate:v:0", "4M", "-bufsize:v:0", "8M",
             "-b:v:1", "1M", "-maxrate:v:1", "1M", "-bufsize:v:1", "2M",
-            // 키프레임을 2초마다 강제로 넣어 조각 경계와 맞춘다. GOP도 2초(30fps × 2)로 둔다.
+            // 키프레임을 2초마다 강제로 넣어 조각 경계와 맞춘다. GOP도 2초로 둔다(원본은 30fps로 맞춰 둔다).
             // VideoToolbox는 지정하지 않으면 ffmpeg 기본값 12프레임마다 키프레임을 넣어 화질이 떨어진다.
             "-force_key_frames", "expr:gte(t,n_forced*2)", "-g", "60",
             "-f", "hls",

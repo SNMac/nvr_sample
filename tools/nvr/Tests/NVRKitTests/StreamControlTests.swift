@@ -102,6 +102,49 @@ struct StreamControlTests {
         #expect(Admin.row(try Admin.page(port: port), "nvr-1/ch2")?.contains("송출 중") == true)
     }
 
+    @Test("한 채널의 ffmpeg가 늦게 끝나도 그동안 다른 채널의 실시간 목록은 바로 내준다")
+    func slowStopDoesNotBlockOtherChannels() async throws {
+        let env = try TestEnvironment()
+        try env.writeChannels(Self.channels)
+        try env.useSlowStoppingFFmpeg(seconds: 1.5)
+        let server = try await NVRServer.start(env.configuration())
+        defer { server.stop() }
+        _ = try await env.ffmpegLaunches(expected: 3)
+        try env.writeHLSFile("live/nvr-1/ch1/master.m3u8", "#EXTM3U\n")
+        let adminPort = server.adminPort
+        let stopping = Task.detached { try Admin.post("/live/nvr-1/ch2/stop", port: adminPort) }
+        try await Task.sleep(for: .milliseconds(200))
+
+        let started = Date()
+        let response = try RawHTTP.get("/live/nvr-1/ch1/master.m3u8", port: server.videoPort)
+
+        #expect(response.status == 200)
+        #expect(Date().timeIntervalSince(started) < 0.5)
+        #expect(try await stopping.value.status == 303)
+    }
+
+    @Test("멈추는 중에 다시 시작해도 이전 ffmpeg가 끝난 뒤에 새로 띄워, 한 채널에 ffmpeg가 둘이 되지 않는다")
+    func startDuringStop() async throws {
+        let env = try TestEnvironment()
+        try env.writeChannels(Self.channels)
+        try env.useSlowStoppingFFmpeg(seconds: 1)
+        let server = try await NVRServer.start(env.configuration())
+        defer { server.stop() }
+        let adminPort = server.adminPort
+        let old = try #require(try await env.ffmpegLaunches(expected: 3).pids(writing: "nvr-1/ch2").first)
+        let stopping = Task.detached { try Admin.post("/live/nvr-1/ch2/stop", port: adminPort) }
+        try await Task.sleep(for: .milliseconds(200))
+
+        #expect(try Admin.post("/live/nvr-1/ch2/start", port: adminPort).status == 303)
+
+        // 다시 시작은 이전 ffmpeg가 끝날 때까지 기다린다.
+        #expect(!processIsAlive(old))
+        _ = try await stopping.value
+        let pids = try await env.ffmpegLaunches(expected: 4).pids(writing: "nvr-1/ch2")
+        #expect(pids.filter(processIsAlive).count == 1)
+        #expect(Admin.row(try Admin.page(port: adminPort), "nvr-1/ch2")?.contains("송출 중") == true)
+    }
+
     @Test("멈춘 채널의 실시간 목록은 내주지 않는다. 앱이 '영상을 받을 수 없음'으로 구분하도록")
     func stoppedChannelPlaylist() async throws {
         let env = try TestEnvironment()

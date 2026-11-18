@@ -24,6 +24,8 @@ struct LiveStreamTests {
         #expect(args.value(after: "-c:v") == "hevc_videotoolbox")
         #expect(args.value(after: "-tag:v") == "hvc1")
         #expect(args.value(after: "-g") == "60")
+        // B 프레임이 없어야 인코더가 프레임을 쥐지 않아 OSD와 program_date_time이 맞는다.
+        #expect(args.value(after: "-bf") == "0")
         #expect(args.value(after: "-b:v:0") == "4M")
         #expect(args.value(after: "-b:v:1") == "1M")
         let streamMap = try #require(args.value(after: "-var_stream_map"))
