@@ -57,12 +57,7 @@ public final class NVRServer: Sendable {
         let streamer = LiveStreamer(
             ffmpegPath: configuration.ffmpegPath, channels: channels, liveRoot: liveRoot,
             policy: configuration.restartPolicy)
-        let videoServer = VideoServer(hlsRoot: configuration.hlsRoot) { channel in
-            switch streamer.status(channel) {
-            case .streaming, .restarting: true
-            case .stoppedByAdmin, .crashLoop, nil: false
-            }
-        }
+        let videoServer = VideoServer(hlsRoot: configuration.hlsRoot) { streamer.status($0)?.isLive == true }
         let video = VideoEndpoint(
             readHost: configuration.videoHost, handler: videoServer.handle,
             interval: configuration.addressCheckInterval, onChange: configuration.onVideoAddressChange)

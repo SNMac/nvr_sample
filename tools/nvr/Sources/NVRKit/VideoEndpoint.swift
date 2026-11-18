@@ -80,7 +80,8 @@ final class VideoEndpoint: Sendable {
 
     private func check() async {
         let host = try? readHost()
-        let (previous, status, port) = state.withLock { ($0.host, $0.status, $0.port) }
+        let (previous, status, port, stopped) = state.withLock { ($0.host, $0.status, $0.port, $0.stopped) }
+        guard !stopped else { return }
         if host == previous {
             // 같은 주소인데 지난번에 열지 못했으면 다시 해 본다.
             guard case .failed = status, let host else { return }

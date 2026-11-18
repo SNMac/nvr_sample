@@ -9,6 +9,14 @@ enum ChannelStatus: Sendable, Equatable {
     case stoppedByAdmin
     /// 다시 띄워도 곧바로 끝나기를 되풀이해 멈췄다.
     case crashLoop
+
+    /// 송출 중이거나 곧 다시 띄울 채널. 영상 서버가 실시간 목록을 내주고, 관리자 페이지에 정지 버튼이 보인다.
+    var isLive: Bool {
+        switch self {
+        case .streaming, .restarting: true
+        case .stoppedByAdmin, .crashLoop: false
+        }
+    }
 }
 
 /// 채널마다 ffmpeg 프로세스 하나로 실시간 HLS를 송출한다. 채널별로 멈추고 다시 켜며,
@@ -65,15 +73,16 @@ final class LiveStreamer: @unchecked Sendable {
     }
 
     /// 채널 하나의 ffmpeg를 끝내고 끝날 때까지 기다린다. 다시 띄우지 않는다. 모르는 채널이면 false.
+    /// 끝날 때까지 큐를 쥐고 기다린다. 그사이 온 다시 시작이 새 ffmpeg를 먼저 띄워
+    /// 두 ffmpeg가 같은 목록에 쓰는 일을 막는다(SIGTERM이면 보통 1초 안에 끝난다).
     func stop(_ path: String) -> Bool {
-        let found: (Bool, Running?) = control.sync {
-            guard slots[path] != nil else { return (false, nil) }
+        control.sync {
+            guard slots[path] != nil else { return false }
             slots[path]?.generation += 1
             slots[path]?.status = .stoppedByAdmin
-            return (true, slots[path]?.running)
+            if let running = slots[path]?.running { Self.terminate([running]) }
+            return true
         }
-        if let running = found.1 { Self.terminate([running]) }
-        return found.0
     }
 
     func status(_ path: String) -> ChannelStatus? {
@@ -82,11 +91,10 @@ final class LiveStreamer: @unchecked Sendable {
 
     /// 모든 ffmpeg를 끝내고 기다린다. 이 뒤로는 아무것도 다시 띄우지 않는다.
     func stopAll() {
-        let running: [Running] = control.sync {
+        control.sync {
             stopping = true
-            return slots.values.compactMap(\.running)
+            Self.terminate(slots.values.compactMap(\.running))
         }
-        Self.terminate(running)
     }
 
     // MARK: - control 큐 안에서만 부른다

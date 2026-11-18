@@ -51,16 +51,15 @@ struct DeviceCatalog: Decodable {
     func liveChannels(manifest: MediaManifest, manifestPath: String, mediaDirectory: URL) throws -> [LiveChannel] {
         try devices.flatMap { device in
             try device.channels.filter(\.online).map { channel in
-                let label = "\(device.id) CH\(channel.no)"
-                guard let pair = manifest.channels.first(where: { $0.deviceId == device.id && $0.channel == channel.no })
-                else { throw NVRStartError.pairMissing(channel: label, manifest: manifestPath) }
-                let source = mediaDirectory.appendingPathComponent(pair.file)
-                guard FileManager.default.fileExists(atPath: source.path) else {
-                    throw NVRStartError.sourceMissing(channel: label, path: source.path)
-                }
-                return LiveChannel(
+                let pair = manifest.channels.first { $0.deviceId == device.id && $0.channel == channel.no }
+                let live = LiveChannel(
                     deviceId: device.id, number: channel.no, deviceName: device.name, name: channel.name,
-                    source: source)
+                    source: mediaDirectory.appendingPathComponent(pair?.file ?? ""))
+                guard pair != nil else { throw NVRStartError.pairMissing(channel: live.label, manifest: manifestPath) }
+                guard FileManager.default.fileExists(atPath: live.source.path) else {
+                    throw NVRStartError.sourceMissing(channel: live.label, path: live.source.path)
+                }
+                return live
             }
         }
     }

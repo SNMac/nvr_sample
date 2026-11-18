@@ -49,13 +49,14 @@ struct AdminPage: Sendable {
     private func page() -> String {
         let rows = channels.map { channel in
             let path = Self.escape(channel.livePath)
-            let (state, action, button) = switch streamer.status(channel.livePath) ?? .stoppedByAdmin {
+            let status = streamer.status(channel.livePath) ?? .stoppedByAdmin
+            let (state, action, button) = switch status {
             case .streaming: ("송출 중", "stop", "정지")
             case .restarting: ("다시 띄우는 중", "stop", "정지")
             case .stoppedByAdmin: ("멈춤", "start", "다시 시작")
             case .crashLoop: ("멈춤(ffmpeg가 곧바로 끝나기를 되풀이함)", "start", "다시 시작")
             }
-            let stateClass = action == "stop" ? "on" : "off"
+            let stateClass = status.isLive ? "on" : "off"
             return """
                 <tr data-channel="\(path)">
                 <td>\(Self.escape(channel.displayName))</td>
