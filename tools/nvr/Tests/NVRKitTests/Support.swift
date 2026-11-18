@@ -1,5 +1,6 @@
 import Foundation
 import NVRKit
+import Synchronization
 
 /// 테스트 하나가 쓰는 임시 데이터 폴더와 가짜 ffmpeg.
 struct TestEnvironment {
@@ -7,6 +8,7 @@ struct TestEnvironment {
     let hlsRoot: URL
     let mediaDirectory: URL
     let manifest: URL
+    let devices: URL
     let fakeFFmpeg: URL
     /// 가짜 ffmpeg가 받은 인자를 `<pid>.args`로 남기는 폴더.
     let argsLog: URL
@@ -17,6 +19,7 @@ struct TestEnvironment {
         hlsRoot = root.appendingPathComponent("hls")
         mediaDirectory = root.appendingPathComponent("media")
         manifest = root.appendingPathComponent("media.json")
+        devices = root.appendingPathComponent("devices.json")
         fakeFFmpeg = root.appendingPathComponent("fake-ffmpeg")
         argsLog = root.appendingPathComponent("ffmpeg-args")
         let fm = FileManager.default
@@ -25,18 +28,63 @@ struct TestEnvironment {
         }
         try Data("fake".utf8).write(to: mediaDirectory.appendingPathComponent("building-entrance.mp4"))
         try writeManifest(file: "building-entrance.mp4")
+        try writeDevices([TestChannel(deviceId: "nvr-1", no: 1, name: "정문")])
         // 받은 인자를 한 줄에 하나씩 기록하고 계속 떠 있는다.
         // 진짜 ffmpeg처럼 인자를 단 채로 떠 있어야 남은 ffmpeg 찾기에 걸리므로 `exec`하지 않는다.
+        // 테스트가 SIGKILL로 죽여도(스스로 끝난 ffmpeg 흉내) 자식 sleep이 오래 남지 않도록 1초씩 되풀이하고,
+        // 그 sleep이 테스트 출력 파이프를 붙잡지 않게 출력을 버린다(붙잡으면 `swift test`가 끝나지 않는다).
+        try writeFakeFFmpeg("""
+            trap 'kill $child 2>/dev/null; exit 0' TERM INT
+            while :; do
+              sleep 1 >/dev/null 2>&1 &
+              child=$!
+              wait $child
+            done
+            """)
+    }
+
+    /// 가짜 ffmpeg를 인자를 기록한 뒤 곧바로 끝나는 것으로 바꾼다(켜자마자 죽는 ffmpeg).
+    func useExitingFFmpeg() throws {
+        try writeFakeFFmpeg("exit 1")
+    }
+
+    private func writeFakeFFmpeg(_ body: String) throws {
         let script = """
             #!/bin/sh
             printf '%s\\n' "$@" > "\(argsLog.path)/$$.args"
-            trap 'kill $child 2>/dev/null; exit 0' TERM INT
-            sleep 600 &
-            child=$!
-            wait $child
+            \(body)
             """
         try Data(script.utf8).write(to: fakeFFmpeg)
-        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeFFmpeg.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeFFmpeg.path)
+    }
+
+    /// 앱 `devices.json`(장치 이름은 `nvr-1` 본사 1층 NVR, `nvr-2` 물류센터 NVR)과
+    /// 채널 짝 파일, 원본 파일을 함께 만든다. 원본 이름은 `<deviceId>-ch<번호>.mp4`.
+    func writeChannels(_ channels: [TestChannel]) throws {
+        try writeDevices(channels)
+        let entries = channels.map {
+            """
+            {"deviceId": "\($0.deviceId)", "channel": \($0.no), "file": "\($0.file)",
+             "source": "https://example.com/\($0.no)", "license": "Test"}
+            """
+        }
+        try Data(#"{"channels": [\#(entries.joined(separator: ","))]}"#.utf8).write(to: manifest)
+        for channel in channels {
+            try Data("fake".utf8).write(to: mediaDirectory.appendingPathComponent(channel.file))
+        }
+    }
+
+    func writeDevices(_ channels: [TestChannel]) throws {
+        let names = ["nvr-1": "본사 1층 NVR", "nvr-2": "물류센터 NVR"]
+        var deviceIds: [String] = []
+        for channel in channels where !deviceIds.contains(channel.deviceId) { deviceIds.append(channel.deviceId) }
+        let devices = deviceIds.map { id in
+            let list = channels.filter { $0.deviceId == id }.map {
+                #"{"no": \#($0.no), "name": "\#($0.name)", "online": \#($0.online)}"#
+            }
+            return #"{"id": "\#(id)", "name": "\#(names[id] ?? id)", "channels": [\#(list.joined(separator: ","))]}"#
+        }
+        try Data(#"{"devices": [\#(devices.joined(separator: ","))]}"#.utf8).write(to: self.devices)
     }
 
     func writeManifest(file: String) throws {
@@ -47,15 +95,25 @@ struct TestEnvironment {
         try Data(json.utf8).write(to: manifest)
     }
 
+    /// 테스트가 바꿀 수 있는 Wi‑Fi 주소. 처음은 127.0.0.1.
+    let address = AddressBox("127.0.0.1")
+
     func configuration(port: UInt16 = 0, ffmpeg: URL? = nil) -> NVRConfiguration {
-        NVRConfiguration(
-            videoHost: "127.0.0.1",
+        let address = self.address
+        var configuration = NVRConfiguration(
+            videoHost: { try address.get() },
             videoPort: port,
+            adminPort: 0,
             hlsRoot: hlsRoot,
             mediaDirectory: mediaDirectory,
             mediaManifest: manifest,
+            devices: devices,
             ffmpegPath: (ffmpeg ?? fakeFFmpeg).path
         )
+        // 테스트가 오래 기다리지 않도록 짧게 줄인다.
+        configuration.restartPolicy = RestartPolicy(delay: .milliseconds(100), quickExit: .seconds(1), maxQuickExits: 3)
+        configuration.addressCheckInterval = .milliseconds(100)
+        return configuration
     }
 
     /// `hls/` 아래 상대 경로에 파일을 만든다.
@@ -83,6 +141,71 @@ struct TestEnvironment {
             try await Task.sleep(for: .milliseconds(50))
         }
     }
+}
+
+struct TestChannel {
+    var deviceId: String
+    var no: Int
+    var name: String
+    var online = true
+
+    var file: String { "\(deviceId)-ch\(no).mp4" }
+    /// `hls/live/` 아래 출력 폴더. 예: `nvr-1/ch1`
+    var livePath: String { "\(deviceId)/ch\(no)" }
+}
+
+/// 테스트에서 바꾸는 Wi‑Fi 주소. nil이면 주소가 없는 상태다.
+final class AddressBox: Sendable {
+    private let value: Mutex<String?>
+
+    init(_ initial: String?) { value = Mutex(initial) }
+
+    func set(_ address: String?) { value.withLock { $0 = address } }
+
+    func get() throws -> String {
+        guard let address = value.withLock({ $0 }) else { throw NVRStartError.noIPv4Address(interface: "test0") }
+        return address
+    }
+}
+
+extension [Int32: [String]] {
+    /// 출력 폴더(예: `nvr-1/ch1`)에 쓰는 ffmpeg의 pid.
+    func pids(writing livePath: String) -> [Int32] {
+        filter { $0.value.last?.contains("/live/\(livePath)/") == true }.map(\.key)
+    }
+}
+
+/// 관리자 페이지 요청. 브라우저처럼 `Host`에 주소와 포트를 넣는다.
+enum Admin {
+    static func page(port: UInt16) throws -> String {
+        let response = try RawHTTP.send("GET / HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n", port: port)
+        guard response.status == 200 else { throw URLError(.badServerResponse) }
+        return String(decoding: response.body, as: UTF8.self)
+    }
+
+    static func post(_ path: String, port: UInt16, origin: String? = nil) throws -> RawResponse {
+        let originLine = origin.map { "Origin: \($0)\r\n" } ?? ""
+        return try RawHTTP.send(
+            "POST \(path) HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\(originLine)Content-Length: 0\r\n\r\n", port: port)
+    }
+
+    /// 채널 행(`data-channel` 속성)의 HTML 조각.
+    static func row(_ page: String, _ livePath: String) -> String? {
+        guard let start = page.range(of: "data-channel=\"\(livePath)\"") else { return nil }
+        let rest = page[start.upperBound...]
+        let end = rest.range(of: "</tr>")?.lowerBound ?? rest.endIndex
+        return String(rest[..<end])
+    }
+}
+
+/// 조건이 맞을 때까지 기다린다.
+func eventually(timeout: TimeInterval = 5, _ condition: () throws -> Bool) async throws -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+        if (try? condition()) == true { return true }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return try condition()
 }
 
 /// 소켓으로 직접 보내는 HTTP 요청. URLSession은 `..`을 정리해 버리므로 경로 공격은 이것으로 보낸다.

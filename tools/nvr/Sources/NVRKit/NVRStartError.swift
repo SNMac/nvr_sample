@@ -5,6 +5,8 @@ public enum NVRStartError: Error, Equatable, CustomStringConvertible {
     case ffmpegNotFound(path: String)
     case drawtextMissing(path: String)
     case manifestUnreadable(path: String, reason: String)
+    case devicesUnreadable(path: String, reason: String)
+    case pairMissing(channel: String, manifest: String)
     case sourceMissing(channel: String, path: String)
     case portInUse(host: String, port: UInt16)
     case invalidHost(String)
@@ -22,6 +24,10 @@ public enum NVRStartError: Error, Equatable, CustomStringConvertible {
             "ffmpeg(\(path))에 시각 OSD에 쓰는 drawtext 필터가 없습니다. 바꾸기: \(Self.ffmpegInstall)"
         case .manifestUnreadable(let path, let reason):
             "채널 짝 파일을 읽지 못했습니다(\(path)): \(reason)"
+        case .devicesUnreadable(let path, let reason):
+            "앱 모의 데이터 devices.json을 읽지 못했습니다(\(path)): \(reason)"
+        case .pairMissing(let channel, let manifest):
+            "\(channel)은 devices.json에서 켜져 있는데 채널 짝 파일에 원본이 없습니다: \(manifest)"
         case .sourceMissing(let channel, let path):
             "\(channel)의 원본 파일이 없습니다: \(path)"
         case .portInUse(let host, let port):

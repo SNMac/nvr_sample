@@ -9,11 +9,6 @@ struct MediaManifest: Decodable, Sendable {
         let file: String
         let source: String
         let license: String
-
-        /// 화면과 로그에 쓰는 이름. 예: `nvr-1 CH1`
-        var label: String { "\(deviceId) CH\(channel)" }
-        /// `hls/live/` 아래 출력 폴더. 예: `nvr-1/ch1`
-        var livePath: String { "\(deviceId)/ch\(channel)" }
     }
 
     let channels: [Channel]

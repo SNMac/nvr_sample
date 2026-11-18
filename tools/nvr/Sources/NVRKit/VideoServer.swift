@@ -4,9 +4,12 @@ import Foundation
 struct VideoServer: Sendable {
     /// 심볼릭 링크를 푼 HLS 출력 폴더.
     private let root: URL
+    /// 실시간 채널(예: `nvr-1/ch1`)을 지금 송출하고 있는지. 멈춘 채널의 목록은 내주지 않는다.
+    private let isLive: @Sendable (String) -> Bool
 
-    init(hlsRoot: URL) {
+    init(hlsRoot: URL, isLive: @escaping @Sendable (String) -> Bool) {
         root = hlsRoot.resolvingSymlinksInPath().standardizedFileURL
+        self.isLive = isLive
     }
 
     func handle(_ request: HTTPRequest) -> HTTPResponse {
@@ -25,7 +28,11 @@ struct VideoServer: Sendable {
         else { return .text(404, "없는 경로입니다") }
 
         var headers = [("Content-Type", Self.contentType(for: file.pathExtension))]
-        if Self.isLivePlaylist(file, under: root) { headers.append(("Cache-Control", "no-cache")) }
+        if let channel = Self.liveChannel(ofPlaylist: file, under: root) {
+            // 멈춘 채널은 목록이 없는 것처럼 답한다. 앱이 "영상을 받을 수 없음"으로 구분한다(F-공통-04).
+            guard isLive(channel) else { return .text(404, "송출하지 않는 채널입니다") }
+            headers.append(("Cache-Control", "no-cache"))
+        }
         return HTTPResponse(status: 200, headers: headers, body: body)
     }
 
@@ -63,8 +70,13 @@ struct VideoServer: Sendable {
         }
     }
 
-    /// 실시간 송출 목록(`live/` 아래의 `.m3u8`)은 계속 갱신되므로 캐시하지 않게 한다.
-    private static func isLivePlaylist(_ file: URL, under root: URL) -> Bool {
-        file.pathExtension.lowercased() == "m3u8" && file.path.hasPrefix(root.appendingPathComponent("live").path + "/")
+    /// 실시간 송출 목록(`live/<deviceId>/ch<번호>/` 아래의 `.m3u8`)이면 그 채널(`nvr-1/ch1`).
+    /// 실시간 목록은 계속 갱신되므로 캐시하지 않게 한다.
+    private static func liveChannel(ofPlaylist file: URL, under root: URL) -> String? {
+        let livePrefix = root.appendingPathComponent("live").path + "/"
+        guard file.pathExtension.lowercased() == "m3u8", file.path.hasPrefix(livePrefix) else { return nil }
+        let parts = file.path.dropFirst(livePrefix.count).split(separator: "/")
+        guard parts.count >= 3 else { return nil }
+        return "\(parts[0])/\(parts[1])"
     }
 }

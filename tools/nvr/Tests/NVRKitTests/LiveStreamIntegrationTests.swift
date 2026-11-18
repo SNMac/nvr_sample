@@ -53,6 +53,41 @@ struct LiveStreamIntegrationTests {
         #expect(segment.body.range(of: Data("moof".utf8)) != nil)
     }
 
+    @Test("관리자 페이지로 송출을 멈췄다 다시 켜면 목록이 이어지고 그 자리에 EXT-X-DISCONTINUITY가 들어간다")
+    func discontinuityAfterRestart() async throws {
+        let ffmpeg = try #require(findExecutable("ffmpeg"), "PATH에 ffmpeg가 없습니다")
+        let env = try TestEnvironment()
+        try makeTestSource(ffmpeg: ffmpeg, to: env.mediaDirectory.appendingPathComponent("testsrc.mp4"))
+        try env.writeManifest(file: "testsrc.mp4")
+        let server = try await NVRServer.start(env.configuration(ffmpeg: URL(fileURLWithPath: ffmpeg)))
+        defer { server.stop() }
+        let path = "/live/nvr-1/ch1/1080/index.m3u8"
+        _ = try await waitForPlaylist(path, segments: 2, port: server.videoPort)
+
+        #expect(try Admin.post("/live/nvr-1/ch1/stop", port: server.adminPort).status == 303)
+        let stopped = try String(contentsOf: env.hlsRoot.appendingPathComponent("live/nvr-1/ch1/1080/index.m3u8"),
+                                 encoding: .utf8)
+        // 실시간 목록은 끝나지 않은 목록이다. 끝 표시가 있으면 앱이 녹화 영상으로 여긴다.
+        #expect(!stopped.contains("#EXT-X-ENDLIST"))
+        let stoppedSegments = stopped.split(separator: "\n").filter { $0.hasSuffix(".m4s") }
+        let lastBeforeStop = try #require(stoppedSegments.last)
+        try await Task.sleep(for: .seconds(1))
+        #expect(try Admin.post("/live/nvr-1/ch1/start", port: server.adminPort).status == 303)
+
+        let after = try await waitForPlaylist(path, segments: stoppedSegments.count + 2, port: server.videoPort)
+        let lines = after.split(separator: "\n")
+        // 끊기기 전 조각이 그대로 앞에 있고, 마지막 조각 바로 뒤에 끊김 표시, 그 뒤로 새 조각이 이어진다.
+        // (ffmpeg는 append_list로 처음 쓸 때도 목록 맨 앞에 끊김 표시를 하나 넣는다.)
+        #expect(Array(lines.filter { $0.hasSuffix(".m4s") }.prefix(stoppedSegments.count)) == stoppedSegments)
+        let stopIndex = try #require(lines.firstIndex(of: lastBeforeStop))
+        let rest = lines[(stopIndex + 1)...]
+        let nextSegment = try #require(rest.firstIndex { $0.hasSuffix(".m4s") })
+        #expect(lines[(stopIndex + 1)..<nextSegment].contains("#EXT-X-DISCONTINUITY"), "\(after)")
+        #expect(!after.contains("#EXT-X-ENDLIST"))
+        let segmentNames = lines.filter { $0.hasSuffix(".m4s") }
+        #expect(Set(segmentNames).count == segmentNames.count, "조각 이름이 겹침: \(segmentNames)")
+    }
+
     private func body(_ response: RawResponse) throws -> String {
         try #require(response.status == 200)
         return String(decoding: response.body, as: UTF8.self)

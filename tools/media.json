@@ -6,6 +6,48 @@
       "file": "building-entrance.mp4",
       "source": "https://www.pexels.com/ko-kr/video/9492063/",
       "license": "Pexels License"
+    },
+    {
+      "deviceId": "nvr-1",
+      "channel": 2,
+      "file": "parking-lot.mp4",
+      "source": "https://www.pexels.com/ko-kr/video/32686893/",
+      "license": "Pexels License"
+    },
+    {
+      "deviceId": "nvr-1",
+      "channel": 3,
+      "file": "lobby.mp4",
+      "source": "https://www.pexels.com/ko-kr/video/19959740/",
+      "license": "Pexels License"
+    },
+    {
+      "deviceId": "nvr-1",
+      "channel": 4,
+      "file": "street.mp4",
+      "source": "https://www.pexels.com/ko-kr/video/36304379/",
+      "license": "Pexels License"
+    },
+    {
+      "deviceId": "nvr-2",
+      "channel": 1,
+      "file": "warehouse1.mp4",
+      "source": "https://www.pexels.com/ko-kr/video/31751344/",
+      "license": "Pexels License"
+    },
+    {
+      "deviceId": "nvr-2",
+      "channel": 2,
+      "file": "warehouse2.mp4",
+      "source": "https://www.pexels.com/ko-kr/video/6079421/",
+      "license": "Pexels License"
+    },
+    {
+      "deviceId": "nvr-2",
+      "channel": 3,
+      "file": "warehouse3.mp4",
+      "source": "https://www.pexels.com/ko-kr/video/4477603/",
+      "license": "Pexels License"
     }
   ]
 }

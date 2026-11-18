@@ -55,7 +55,10 @@ struct StartupCheckTests {
     func terminatesLeftoverFFmpeg() async throws {
         let env = try TestEnvironment()
         // 정리하지 못하고 끝난 지난 실행을 흉내 낸다: 멈추지 않은 도구의 ffmpeg가 같은 폴더에 쓰고 있다.
-        let previous = try await NVRServer.start(env.configuration())
+        // 진짜로 남은 ffmpeg에는 다시 띄울 도구가 없으므로, 흉내 낸 도구도 테스트 동안 다시 띄우지 않게 한다.
+        var previousConfiguration = env.configuration()
+        previousConfiguration.restartPolicy.delay = .seconds(60)
+        let previous = try await NVRServer.start(previousConfiguration)
         defer { previous.stop() }
         let leftover = try #require(try await env.ffmpegLaunches(expected: 1).keys.first)
 
@@ -82,10 +85,48 @@ struct StartupCheckTests {
     func refusesWildcardHost() async throws {
         let env = try TestEnvironment()
         var configuration = env.configuration()
-        configuration.videoHost = "0.0.0.0"
+        configuration.videoHost = { "0.0.0.0" }
 
         let error = await #expect(throws: NVRStartError.self) { try await NVRServer.start(configuration) }
 
         #expect(error == .invalidHost("0.0.0.0"))
+    }
+
+    @Test("켤 때 마지막 조각이 30분보다 오래된 채널 폴더는 비우고, 30분 안이면 남겨 이어 쓴다")
+    func clearsStaleChannelFolders() async throws {
+        let env = try TestEnvironment()
+        try env.writeChannels([
+            TestChannel(deviceId: "nvr-1", no: 1, name: "정문"),
+            TestChannel(deviceId: "nvr-1", no: 2, name: "주차장"),
+        ])
+        let old = Date().addingTimeInterval(-31 * 60)
+        let recent = Date().addingTimeInterval(-29 * 60)
+        // nvr-1 CH1: 마지막 조각이 31분 전. nvr-1 CH2: 마지막 조각이 29분 전(그 앞 조각은 더 오래됨).
+        // nvr-2 CH9: 송출하지 않는 채널의 오래된 폴더.
+        let stale = [
+            try env.writeHLSFile("live/nvr-1/ch1/1080/seg_5.m4s"),
+            try env.writeHLSFile("live/nvr-1/ch1/480/seg_5.m4s"),
+            try env.writeHLSFile("live/nvr-1/ch1/1080/index.m3u8"),
+            try env.writeHLSFile("live/nvr-2/ch9/1080/seg_1.m4s"),
+        ]
+        let kept = [
+            try env.writeHLSFile("live/nvr-1/ch2/1080/seg_4.m4s"),
+            try env.writeHLSFile("live/nvr-1/ch2/480/seg_5.m4s"),
+            try env.writeHLSFile("live/nvr-1/ch2/1080/index.m3u8"),
+        ]
+        for file in stale + kept[0...0] { try setModified(file, old) }
+        try setModified(kept[1], recent)
+        // 목록 파일은 조각보다 늦게 고쳐졌어도 기준이 아니다.
+        try setModified(stale[2], recent)
+
+        let server = try await NVRServer.start(env.configuration())
+        defer { server.stop() }
+
+        for file in stale { #expect(!FileManager.default.fileExists(atPath: file.path), "\(file.path)") }
+        for file in kept { #expect(FileManager.default.fileExists(atPath: file.path), "\(file.path)") }
+    }
+
+    private func setModified(_ file: URL, _ date: Date) throws {
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
     }
 }
