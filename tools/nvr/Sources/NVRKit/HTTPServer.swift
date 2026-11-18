@@ -68,7 +68,7 @@ final class HTTPServer: Sendable {
 
     /// 리스너가 준비될 때까지 기다리고 실제 포트를 돌려준다.
     func start() async throws -> UInt16 {
-        guard let address = IPv4Address(host), host != "0.0.0.0" else {
+        guard let address = IPv4Address(host), address != .any else {
             throw NVRStartError.invalidHost(host)
         }
         let parameters = NWParameters.tcp
