@@ -1,0 +1,37 @@
+import Foundation
+
+/// 도구를 켤 수 없는 원인. 터미널에 그대로 찍을 수 있는 문장을 준다.
+public enum NVRStartError: Error, Equatable, CustomStringConvertible {
+    case ffmpegNotFound(path: String)
+    case drawtextMissing(path: String)
+    case manifestUnreadable(path: String, reason: String)
+    case sourceMissing(channel: String, path: String)
+    case portInUse(host: String, port: UInt16)
+    case invalidHost(String)
+    case listenFailed(host: String, port: UInt16, reason: String)
+    case noIPv4Address(interface: String)
+
+    /// 기본 Homebrew ffmpeg에는 drawtext가 없어 ffmpeg-full로 바꿔 쓴다.
+    private static let ffmpegInstall = "brew install ffmpeg-full && brew unlink ffmpeg && brew link --force ffmpeg-full"
+
+    public var description: String {
+        switch self {
+        case .ffmpegNotFound(let path):
+            "ffmpeg를 찾지 못했습니다(\(path)). 설치: \(Self.ffmpegInstall)"
+        case .drawtextMissing(let path):
+            "ffmpeg(\(path))에 시각 OSD에 쓰는 drawtext 필터가 없습니다. 바꾸기: \(Self.ffmpegInstall)"
+        case .manifestUnreadable(let path, let reason):
+            "채널 짝 파일을 읽지 못했습니다(\(path)): \(reason)"
+        case .sourceMissing(let channel, let path):
+            "\(channel)의 원본 파일이 없습니다: \(path)"
+        case .portInUse(let host, let port):
+            "\(host):\(port) 포트를 이미 다른 프로그램이 쓰고 있습니다. 그 프로그램을 끄고 다시 켜세요"
+        case .invalidHost(let host):
+            "리스너 주소가 IPv4 주소가 아닙니다: \(host)"
+        case .listenFailed(let host, let port, let reason):
+            "\(host):\(port)에 서버를 열지 못했습니다: \(reason)"
+        case .noIPv4Address(let interface):
+            "인터페이스 \(interface)에 IPv4 주소가 없습니다. Wi‑Fi가 연결되어 있는지 보거나 --interface로 다른 인터페이스를 고르세요"
+        }
+    }
+}

@@ -32,7 +32,17 @@ swift run nvr make-vod             # 지난 날 VOD 변환(한 번만)
 ```
 
 - 켜면 7채널 송출을 바로 시작한다. 끄면(Ctrl‑C) ffmpeg도 모두 멈춘다.
+- Ctrl‑C 처리가 돌지 못하고 끝나도(Xcode 정지 버튼, 크래시) ffmpeg를 남기지 않는다. 도구를 지켜보는 감시 셸이 도구가 사라지면 1초 안에 ffmpeg를 끝낸다. 그래도 남은 것은 다음에 켤 때 같은 출력 폴더에 쓰는 ffmpeg를 찾아 끝낸다. 두 ffmpeg가 같은 목록에 쓰면 목록이 꼬이기 때문이다.
 - 터미널에 영상 서버 주소, 관리자 페이지 주소, 앱 실행 명령(`fvm flutter run --dart-define=NVR_HOST=<Wi‑Fi 주소>:8080`)을 찍는다. 관리자 페이지에도 앱 실행 명령을 보여 준다.
+- 켤 때 검사해서 원인을 알려 주고 멈추는 것: ffmpeg가 없거나 drawtext 필터가 없음, 채널 짝 파일을 읽을 수 없음, 원본 파일이 없음, Wi‑Fi 인터페이스에 IPv4 주소가 없음, 포트가 쓰이고 있음.
+
+테스트(Swift Testing):
+
+```sh
+cd tools/nvr
+swift test                                          # 빠른 테스트. 가짜 ffmpeg로 도구를 프로세스 안에서 띄워 HTTP로만 확인한다
+NVR_INTEGRATION=1 swift test --filter Integration   # 느린 통합 테스트. 진짜 ffmpeg로 testsrc를 몇 초 송출해 결과물을 확인한다
+```
 
 ## 파일 위치
 
@@ -54,6 +64,7 @@ swift run nvr make-vod             # 지난 날 VOD 변환(한 번만)
 ## 실시간 송출
 
 - `ffmpeg -re -stream_loop -1 -i <샘플> ...`로 샘플 영상을 실시간 속도로 반복 입력하고, 1080(4Mbps)·480(1Mbps) 2단계와 마스터 목록을 만든다. 키프레임은 2초마다 강제로 넣어 조각 경계와 맞춘다.
+- 경로: `hls/live/<deviceId>/ch<번호>/master.m3u8`, 화질별 목록은 그 아래 `1080/index.m3u8`·`480/index.m3u8`(예: `nvr-1/ch1/master.m3u8`). 앱의 `devices.json` `live` URL과 맞춘다.
 - 목록에는 최근 30분의 조각을 남긴다(2초 조각 900개, `-hls_list_size 900`, `delete_segments`). 이 30분이 앱의 오늘 타임라인이다([ADR 0004](../docs/adr/0004-오늘-타임라인은-실시간-송출의-최근-30분.md)).
 - `program_date_time`을 넣는다. 오늘 타임라인 이동과 4분할 녹화의 채널 간 시각 맞추기에 쓴다.
 - 조각은 fMP4로 만든다([ADR 0003](../docs/adr/0003-녹화는-hls-조각을-받아-이어-붙인다.md)).
@@ -77,6 +88,7 @@ swift run nvr make-vod             # 지난 날 VOD 변환(한 번만)
 ## 준비물
 
 - 유료 Apple Developer Program 계정(개인 계정), APNs 키(.p8), 앱의 Push Notifications 기능
+- `ffmpeg-full`(Homebrew). 기본 `ffmpeg` 포뮬러는 freetype 없이 빌드되어 OSD에 쓰는 `drawtext` 필터가 없다. `brew install ffmpeg-full && brew unlink ffmpeg && brew link --force ffmpeg-full`로 PATH의 ffmpeg를 바꾼다. 도구는 PATH의 ffmpeg를 쓰고, PATH에 없으면 `/opt/homebrew/bin`·`/usr/local/bin`에서 찾는다
 - 저장 공간: 실시간 7채널 × 2화질 × 30분(약 8GB) + 지난 날 VOD 7채널 × 3구간 × 10분(약 8GB)
 
 ## 보안 원칙

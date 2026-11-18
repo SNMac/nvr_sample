@@ -1,0 +1,11 @@
+{
+  "channels": [
+    {
+      "deviceId": "nvr-1",
+      "channel": 1,
+      "file": "building-entrance.mp4",
+      "source": "https://www.pexels.com/ko-kr/video/9492063/",
+      "license": "Pexels License"
+    }
+  ]
+}
