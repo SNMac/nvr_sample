@@ -20,7 +20,8 @@ TRUEN 인턴 평가 Project 3의 NVR 샘플 앱이다. Flutter로 화면을 그�
 
 ## 화면 설계(Figma)
 
-- 파일 'NVR 앱 핵심 화면 설계'(fileKey `aU9CzNLwA6WpgULDU2H1Fg`). '화면' 페이지에 화면 ①~㉚, '설계' 페이지에 토큰 변수와 컴포넌트가 있다.
+- Figma를 읽고 고칠 때는 figwright를 먼저 쓴다. figwright로 할 수 없는 일에만 공식 Figma 도구(`plugin:figma`)를 쓴다.
+- 파일 'NVR 앱 핵심 화면 설계'(fileKey `aU9CzNLwA6WpgULDU2H1Fg`). '화면' 페이지에 화면 ①~㉛, '설계' 페이지에 토큰 변수와 컴포넌트가 있다.
 - 화면별 Figma 노드 id는 `docs/spec/` 각 파일의 화면 표에 있다. 치수·색·글자는 그 노드에서 읽는다(figwright `get_design_context`). 스크린샷으로 값을 재지 않는다.
 - Figma 컴포넌트는 안쪽 여백이 있어 틀 사이 숫자와 보이는 간격이 다르다. tokens.md가 "보이는 간격"으로 정한 값은 그대로 맞춘다.
 - iOS가 그리는 요소(상태 막대, 권한 창, 알림)는 Figma에서 iOS 27 키트로 그렸다. 앱에서 따로 만들지 않는다.
@@ -68,11 +69,12 @@ Dart·Flutter 코드를 바꾼 뒤에는 실행 중인 앱에 hot reload 또는 
 - 원격은 private 저장소 `SNMac/nvr_sample`이다. 커밋과 push는 사용자가 요청할 때만 한다.
 - **`develop`**: 기본 브랜치이자 통합 브랜치. 작업 브랜치는 모두 여기서 나와 여기로 들어간다.
 - **`main`**: 큰 단위가 끝났을 때(예: Mac mini 서버 코드 완성) 사용자가 `develop`을 병합한다. 작업 브랜치를 `main`에서 만들거나 `main`으로 병합하지 않는다.
-- **작업 브랜치**: `develop`에서 `feature/{기능명}_snmac`으로 만든다. 기능명은 짧은 영어 kebab-case다(예: `feature/live-hls-ch1_snmac`). 기능 추가가 아닌 수정·문서 작업도 이 형식을 쓴다.
+- **작업 브랜치**: `develop`에서 `feature/#{이슈 번호}_{기능명}_snmac`으로 만든다. 기능명은 짧은 영어 kebab-case다(예: `feature/#12_live-hls-ch1_snmac`). 이슈가 없으면 번호 없이 `feature/{기능명}_snmac`이다. 기능 추가가 아닌 수정·문서 작업도 이 형식을 쓴다. zsh에서는 `#`이 glob 문자가 될 수 있어 브랜치 이름을 따옴표로 감싼다.
 - **병합**:
   1. `develop`을 pull하고 작업 브랜치를 `develop`으로 rebase한 뒤 `git push -f`
-  2. `develop`으로 GitHub PR을 연다. 모든 병합은 PR로 한다. 리뷰어가 없으므로 `/mattpocock-skills:code-review`로 검토한 뒤 직접 병합한다(merge commit). 기본 제공 `/code-review`가 아니다
+  2. `develop`으로 GitHub PR을 연다. 작업 브랜치의 병합은 모두 PR로 한다. 리뷰어가 없으므로 `/mattpocock-skills:code-review`로 검토한 뒤 직접 병합한다(merge commit). 기본 제공 `/code-review`가 아니다
   3. 병합 후 작업 브랜치를 로컬과 원격에서 지운다
+- **develop에 바로 넣기**: 사용자가 develop에 바로 넣으라고 하면 작업 브랜치와 PR 없이 `develop`에 바로 커밋한다. 이미 만든 작업 브랜치에 커밋이 없으면 지운다. 커밋 메시지 규칙은 같다. 이슈를 닫는 작업이면 커밋 메시지 본문에 `Closes #번호`를 쓴다. push는 따로 요청할 때만 한다.
 - **티켓과 PR**: 티켓(GitHub 이슈) 하나에 작업 브랜치 하나, PR 하나가 기본이다. PR 본문에 `Closes #번호`를 써서 병합하면 이슈가 닫히게 한다.
   - PR 하나가 여러 티켓을 닫아도 된다. 묶는 티켓은 차단 관계로 이어져 있거나 같은 부분을 고치는 작은 티켓이어야 한다. PR 본문에 티켓마다 `Closes #번호`를 쓰고, 각 티켓의 완료 기준을 체크한다.
   - 사람 티켓(`ready-for-human`)은 저장소에 남길 것이 없으면 PR 없이 이슈만 닫는다. 결과가 저장소에 들어가야 하면 그 결과를 쓰는 티켓의 PR에 함께 넣는다.
