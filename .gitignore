@@ -233,3 +233,7 @@ tools/**/hls-out/
 
 # FVM Version Cache
 .fvm/
+
+# SwiftPM(Mac mini 도구)
+tools/nvr/.build/
+tools/nvr/.swiftpm/
