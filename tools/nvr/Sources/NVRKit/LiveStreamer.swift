@@ -1,16 +1,20 @@
 import Foundation
+import Synchronization
 
 /// 채널마다 ffmpeg 프로세스 하나로 실시간 HLS를 송출한다.
-final class LiveStreamer: @unchecked Sendable {
+final class LiveStreamer: Sendable {
     private struct Running {
         let process: Process
         let exited: DispatchSemaphore
     }
 
+    private struct State {
+        var running: [String: Running] = [:]
+        var stopping = false
+    }
+
     private let ffmpegPath: String
-    private let lock = NSLock()
-    private var running: [String: Running] = [:]
-    private var stopping = false
+    private let state = Mutex(State())
 
     init(ffmpegPath: String) {
         self.ffmpegPath = ffmpegPath
@@ -29,19 +33,19 @@ final class LiveStreamer: @unchecked Sendable {
         let label = channel.label
         process.terminationHandler = { [weak self] process in
             exited.signal()
-            guard let self, !self.lock.withLock({ self.stopping }) else { return }
+            guard let self, !self.state.withLock({ $0.stopping }) else { return }
             Self.log("\(label) ffmpeg가 끝났습니다(종료 코드 \(process.terminationStatus))")
         }
         try process.run()
-        lock.withLock { running[channel.label] = Running(process: process, exited: exited) }
+        state.withLock { $0.running[channel.label] = Running(process: process, exited: exited) }
     }
 
     /// 모든 ffmpeg에 SIGTERM을 보내고 끝날 때까지 기다린다. 오래 걸리면 SIGKILL.
     func stopAll() {
-        let processes = lock.withLock {
-            stopping = true
-            defer { running = [:] }
-            return Array(running.values)
+        let processes = state.withLock { state in
+            state.stopping = true
+            defer { state.running = [:] }
+            return Array(state.running.values)
         }
         for item in processes where item.process.isRunning { item.process.terminate() }
         for item in processes where item.exited.wait(timeout: .now() + 5) == .timedOut {

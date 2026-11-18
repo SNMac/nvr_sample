@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Synchronization
 
 struct HTTPRequest: Sendable {
     let method: String
@@ -42,7 +43,7 @@ struct HTTPResponse: Sendable {
 
 /// `NWListener` 위의 최소 HTTP. 연결마다 요청 하나를 처리하고 닫는다.
 /// 지정한 IPv4 주소에만 연다(`0.0.0.0`·`::`로 열지 않는다).
-final class HTTPServer: @unchecked Sendable {
+final class HTTPServer: Sendable {
     typealias Handler = @Sendable (HTTPRequest) -> HTTPResponse
 
     private static let maxHeaderBytes = 16 * 1024
@@ -52,9 +53,12 @@ final class HTTPServer: @unchecked Sendable {
     private let requestedPort: UInt16
     private let handler: Handler
     private let queue = DispatchQueue(label: "nvr.http")
-    private let lock = NSLock()
-    private var listener: NWListener?
-    private var connections: [ObjectIdentifier: NWConnection] = [:]
+    private let state = Mutex(State())
+
+    private struct State {
+        var listener: NWListener?
+        var connections: [ObjectIdentifier: NWConnection] = [:]
+    }
 
     init(host: String, port: UInt16, handler: @escaping Handler) {
         self.host = host
@@ -76,7 +80,7 @@ final class HTTPServer: @unchecked Sendable {
         parameters.allowLocalEndpointReuse = false
 
         let listener = try NWListener(using: parameters)
-        lock.withLock { self.listener = listener }
+        state.withLock { $0.listener = listener }
         listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
 
         let host = self.host
@@ -106,11 +110,9 @@ final class HTTPServer: @unchecked Sendable {
     }
 
     func stop() {
-        let (listener, connections) = lock.withLock {
-            let result = (self.listener, Array(self.connections.values))
-            self.listener = nil
-            self.connections = [:]
-            return result
+        let (listener, connections) = state.withLock { state in
+            defer { state = State() }
+            return (state.listener, Array(state.connections.values))
         }
         listener?.cancel()
         connections.forEach { $0.cancel() }
@@ -118,11 +120,11 @@ final class HTTPServer: @unchecked Sendable {
 
     private func accept(_ connection: NWConnection) {
         let id = ObjectIdentifier(connection)
-        lock.withLock { connections[id] = connection }
+        state.withLock { $0.connections[id] = connection }
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
             case .cancelled, .failed:
-                self?.lock.withLock { _ = self?.connections.removeValue(forKey: id) }
+                self?.state.withLock { _ = $0.connections.removeValue(forKey: id) }
             default:
                 break
             }
@@ -190,12 +192,11 @@ private final class IdleTimer: @unchecked Sendable {
 }
 
 /// 연속체를 한 번만 재개하기 위한 잠금.
-private final class Once: @unchecked Sendable {
-    private let lock = NSLock()
-    private var done = false
+private final class Once: Sendable {
+    private let done = Mutex(false)
 
     func run(_ body: () -> Void) {
-        let shouldRun = lock.withLock {
+        let shouldRun = done.withLock { done in
             defer { done = true }
             return !done
         }
