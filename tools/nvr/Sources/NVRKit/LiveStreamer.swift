@@ -185,6 +185,7 @@ extension Duration {
 /// 실시간 송출 ffmpeg 인자. 규칙은 `tools/README.md` 「실시간 송출」.
 enum LiveStreamArguments {
     static let variantNames = ["1080", "480"]
+    static let encoder = "hevc_videotoolbox"
 
     static func make(source: URL, outputDirectory: URL) -> [String] {
         let out = outputDirectory.path
@@ -205,12 +206,16 @@ enum LiveStreamArguments {
             "-an", "-dn", "-sn",
             "-filter_complex", filter,
             "-map", "[v1080]", "-map", "[v480]",
-            // 인코더가 프레임을 오래 쥐지 않게 해 OSD와 program_date_time의 차이를 줄인다.
-            "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
+            // 하드웨어 H.265 인코더(ADR 0009). 7채널 × 2화질을 실시간으로 감당하는 것은 이것뿐이다.
+            // 실시간 모드로 프레임을 오래 쥐지 않게 해 OSD와 program_date_time의 차이를 줄인다(B 프레임 없음).
+            // AVPlayer는 hvc1 태그의 HEVC만 재생한다.
+            "-c:v", encoder, "-realtime", "1", "-profile:v", "main", "-tag:v", "hvc1",
+            "-pix_fmt", "yuv420p",
             "-b:v:0", "4M", "-maxrate:v:0", "4M", "-bufsize:v:0", "8M",
             "-b:v:1", "1M", "-maxrate:v:1", "1M", "-bufsize:v:1", "2M",
-            // 키프레임을 2초마다 강제로 넣어 조각 경계와 맞춘다.
-            "-force_key_frames", "expr:gte(t,n_forced*2)", "-sc_threshold", "0",
+            // 키프레임을 2초마다 강제로 넣어 조각 경계와 맞춘다. GOP도 2초(30fps × 2)로 둔다.
+            // VideoToolbox는 지정하지 않으면 ffmpeg 기본값 12프레임마다 키프레임을 넣어 화질이 떨어진다.
+            "-force_key_frames", "expr:gte(t,n_forced*2)", "-g", "60",
             "-f", "hls",
             "-hls_time", "2",
             "-hls_segment_type", "fmp4",

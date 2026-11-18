@@ -65,6 +65,7 @@ let server: NVRServer
 do {
     let ffmpeg = try FFmpegLocator.locate()
     try FFmpegLocator.requireDrawtext(ffmpegPath: ffmpeg)
+    try FFmpegLocator.requireEncoder(ffmpegPath: ffmpeg)
     var configuration = NVRConfiguration(
         videoHost: { try NetworkInterface.ipv4Address(of: interface) },
         videoPort: videoPort,

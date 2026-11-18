@@ -13,17 +13,28 @@ public enum FFmpegLocator {
     }
 
     public static func requireDrawtext(ffmpegPath: String) throws {
+        guard try list("-filters", ffmpegPath: ffmpegPath).contains("drawtext")
+        else { throw NVRStartError.drawtextMissing(path: ffmpegPath) }
+    }
+
+    /// 실시간 송출에 쓰는 하드웨어 H.265 인코더(ADR 0009)가 있는지 확인한다.
+    public static func requireEncoder(ffmpegPath: String) throws {
+        guard try list("-encoders", ffmpegPath: ffmpegPath).contains(LiveStreamArguments.encoder)
+        else { throw NVRStartError.encoderMissing(path: ffmpegPath, encoder: LiveStreamArguments.encoder) }
+    }
+
+    /// `ffmpeg -filters`·`-encoders` 목록의 이름들. 각 줄은 "<플래그> <이름> <설명>" 모양이다.
+    private static func list(_ option: String, ffmpegPath: String) throws -> Set<String> {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: ffmpegPath)
-        process.arguments = ["-hide_banner", "-filters"]
+        process.arguments = ["-hide_banner", option]
         let output = Pipe()
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         try process.run()
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        let filters = String(decoding: data, as: UTF8.self)
-        guard filters.split(separator: "\n").contains(where: { $0.split(separator: " ").dropFirst().first == "drawtext" })
-        else { throw NVRStartError.drawtextMissing(path: ffmpegPath) }
+        let text = String(decoding: data, as: UTF8.self)
+        return Set(text.split(separator: "\n").compactMap { $0.split(separator: " ").dropFirst().first.map(String.init) })
     }
 }

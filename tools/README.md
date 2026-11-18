@@ -34,7 +34,7 @@ swift run nvr make-vod             # 지난 날 VOD 변환(한 번만)
 - 켜면 `devices.json`에서 켜진 채널(`online: true`, 7채널)의 송출을 바로 시작한다. 끄면(Ctrl‑C) ffmpeg도 모두 멈춘다.
 - Ctrl‑C 처리가 돌지 못하고 끝나도(Xcode 정지 버튼, 크래시) ffmpeg를 남기지 않는다. 도구를 지켜보는 감시 셸이 도구가 사라지면 1초 안에 ffmpeg를 끝낸다. 그래도 남은 것은 다음에 켤 때 같은 출력 폴더에 쓰는 ffmpeg를 찾아 끝낸다. 두 ffmpeg가 같은 목록에 쓰면 목록이 꼬이기 때문이다.
 - 터미널에 영상 서버 주소, 관리자 페이지 주소, 앱 실행 명령(`fvm flutter run --dart-define=NVR_HOST=<Wi‑Fi 주소>:8080`)을 찍는다. 관리자 페이지에도 앱 실행 명령을 보여 준다.
-- 켤 때 검사해서 원인을 알려 주고 멈추는 것: ffmpeg가 없거나 drawtext 필터가 없음, `devices.json`이나 채널 짝 파일을 읽을 수 없음, 켜진 채널의 짝이 채널 짝 파일에 없음, 원본 파일이 없음, Wi‑Fi 인터페이스에 IPv4 주소가 없음, 포트가 쓰이고 있음.
+- 켤 때 검사해서 원인을 알려 주고 멈추는 것: ffmpeg가 없거나 drawtext 필터나 `hevc_videotoolbox` 인코더가 없음, `devices.json`이나 채널 짝 파일을 읽을 수 없음, 켜진 채널의 짝이 채널 짝 파일에 없음, 원본 파일이 없음, Wi‑Fi 인터페이스에 IPv4 주소가 없음, 포트가 쓰이고 있음.
 - **Wi‑Fi 주소가 바뀌면:** 3초마다 인터페이스의 주소를 다시 읽는다. 바뀌면 영상 서버를 새 주소의 같은 포트로 다시 열고, 터미널과 관리자 페이지에 새 주소와 앱 실행 명령을 보여 준다. 주소가 사라지면 영상 서버를 닫고 그 사실을 알린 뒤, 주소가 생기면 다시 연다. 새 주소에 열지 못하면 3초마다 다시 해 본다.
 
 테스트(Swift Testing):
@@ -69,15 +69,15 @@ NVR_INTEGRATION=1 swift test --filter Integration   # 느린 통합 테스트. �
 - 목록에는 최근 30분의 조각을 남긴다(2초 조각 900개, `-hls_list_size 900`, `delete_segments`). 이 30분이 앱의 오늘 타임라인이다([ADR 0004](../docs/adr/0004-오늘-타임라인은-실시간-송출의-최근-30분.md)).
 - `program_date_time`을 넣는다. 오늘 타임라인 이동과 4분할 녹화의 채널 간 시각 맞추기에 쓴다.
 - 조각은 fMP4로 만든다([ADR 0003](../docs/adr/0003-녹화는-hls-조각을-받아-이어-붙인다.md)).
-- 영상 OSD로 송출 순간의 시각(`localtime`)을 오른쪽 위에 박는다([영상 소스](../docs/구현/영상-소스.md#구성)). 앱의 패널 시각(`program_date_time` 기준)과 0.5초 안으로 맞아야 하므로, 인코더가 프레임을 오래 쥐지 않게 한다(`libx264`면 `-tune zerolatency`, [영상 소스 「실시간」](../docs/구현/영상-소스.md#실시간)).
-- **인코더: `libx264`**(`-preset veryfast -tune zerolatency`). 아래 측정에서 H.264 인코더 가운데 7채널 × 2화질을 실시간으로 감당한 것은 `libx264`뿐이다. 7채널을 모두 실시간으로 송출하므로 `nvr-2`를 VOD 반복 재생으로 내리지 않는다.
+- 영상 OSD로 송출 순간의 시각(`localtime`)을 오른쪽 위에 박는다([영상 소스](../docs/구현/영상-소스.md#구성)). 앱의 패널 시각(`program_date_time` 기준)과 0.5초 안으로 맞아야 하므로, 인코더가 프레임을 오래 쥐지 않게 한다(`-realtime 1`, B 프레임 없음, [영상 소스 「실시간」](../docs/구현/영상-소스.md#실시간)).
+- **인코더: 하드웨어 H.265 `hevc_videotoolbox`**(`-realtime 1 -profile:v main -tag:v hvc1 -g 60`, [ADR 0009](../docs/adr/0009-영상은-h265로-인코딩한다.md)). `hvc1` 태그여야 AVPlayer가 재생하고, GOP는 조각과 같은 2초다. 7채널을 모두 실시간으로 송출하므로 `nvr-2`를 VOD 반복 재생으로 내리지 않는다.
 - **다시 켤 때:** 채널을 멈췄다 다시 켜거나 도구를 다시 켜도 목록을 이어 쓴다(`append_list`). 꺼져 있던 동안은 빈 시간이 되고, 그 자리에 `EXT-X-DISCONTINUITY`가 들어간다. ffmpeg는 목록을 처음 쓸 때도 맨 앞에 `EXT-X-DISCONTINUITY`를 하나 넣는다.
 - **켤 때 정리:** 채널 폴더 안 마지막 조각(`.m4s`)이 30분보다 오래되었으면 그 채널 폴더를 지우고 새로 시작한다. 30분 안이면 이어 쓴다. 조각이 없는 폴더는 그대로 둔다.
 - **멈출 때:** 목록 끝 표시(`EXT-X-ENDLIST`)를 넣지 않는다(`omit_endlist`). 실시간 목록이 녹화 영상처럼 보이지 않게 한다.
 
 ### 인코더 측정
 
-2026-11-18, Mac mini(M2 Pro 10코어), ffmpeg 9.0.2. 실제 샘플 7편을 송출 인자 그대로(1080 4Mbps + 480 1Mbps, OSD 포함) 7개 ffmpeg로 동시에 2분 30초가량 돌렸다. 인코더 옵션만 바꾸고, H.265는 AVPlayer가 재생하도록 `-tag:v hvc1`을 붙였다. CPU는 `top` 표본의 평균이다(코어 하나 = 100%). 측정 전 시스템 사용률은 약 11%였다.
+2026-11-18, Mac mini(M2 Pro 10코어), ffmpeg 9.0.2. 실제 샘플 7편을 송출 인자 그대로(1080 4Mbps + 480 1Mbps, OSD 포함) 7개 ffmpeg로 동시에 2분 30초가량 돌렸다. 인코더 옵션만 바꾸고, H.265는 `-tag:v hvc1`을 붙였다. CPU는 `top` 표본의 평균이다(코어 하나 = 100%). 측정 전 시스템 사용률은 약 11%였다. 하드웨어 인코더 둘은 GOP 2초(`-g 60`)로 다시 재도 결과가 같았다.
 
 | 인코더 | ffmpeg 7개 합계 CPU | 시스템 사용률 | 실시간 속도 | 1080 평균 비트레이트 |
 |---|---|---|---|---|
@@ -86,16 +86,11 @@ NVR_INTEGRATION=1 swift test --filter Integration   # 느린 통합 테스트. �
 | `libx265` `-preset veryfast -tune zerolatency` | 468%(4.7코어) | 100% | 못 따라감(150초에 조각 21~26개, 약 0.3배) | 3.8Mbps |
 | `hevc_videotoolbox` `-realtime 1` | 132%(1.3코어) | 32% | 따라감(154초에 조각 78개) | 2.7Mbps |
 
-실시간보다 느리면 목록이 늦게 갱신되어 앱이 버퍼링하고 OSD 시각이 밀린다.
-
-- `libx264`는 시스템에 26% 여유를 남기고 실시간을 따라간다.
-- `h264_videotoolbox`는 CPU를 적게 쓰지만, 동시 인코딩 14개(7채널 × 2화질)에서 하드웨어 H.264 인코더가 실시간을 내지 못한다.
-- `libx265`는 CPU를 모두 써도 실시간에 한참 못 미친다.
-- `hevc_videotoolbox`는 적은 CPU로 실시간을 따라가지만, 평균 비트레이트가 목표(4Mbps)보다 낮다. 또 앱 설계가 H.264를 전제한다(기능명세 `02-플레이어` 영상 정보의 코덱 "H.264").
+실시간보다 느리면 목록이 늦게 갱신되어 앱이 버퍼링하고 OSD 시각이 밀린다. 이 결과로 고른 인코더와 이유는 [ADR 0009](../docs/adr/0009-영상은-h265로-인코딩한다.md).
 
 ## 지난 날 VOD
 
-- 샘플 원본을 ffmpeg로 미리 변환해 `hls/vod/`에 둔다. 화질 단계·조각·OSD 규칙은 실시간과 같다. 미리 변환하므로 x264 `-preset slow`처럼 효율 좋은 설정을 쓴다.
+- 샘플 원본을 ffmpeg로 미리 변환해 `hls/vod/`에 둔다. 화질 단계·조각·OSD 규칙과 코덱(H.265, `hvc1`)은 실시간과 같다. 미리 변환하므로 하드웨어 인코더 대신 `libx265 -preset slow`처럼 효율 좋은 설정을 쓴다.
 - 구간: 채널마다 어제 14:00, 3일 전 09:00, 5일 전 22:00부터 10분. OSD 시각은 구간 시작 시각부터 박는다(날짜는 박지 않는다). 원본이 10분보다 짧으면 반복해 채운다.
 - 경로: `hls/vod/<deviceId>/ch<번호>/d<며칠 전>-<시작 시각>/master.m3u8`(예: `nvr-1/ch2/d1-1400/master.m3u8`). 앱의 `timeline.json` URL과 맞춘다.
 
@@ -112,7 +107,7 @@ NVR_INTEGRATION=1 swift test --filter Integration   # 느린 통합 테스트. �
 ## 준비물
 
 - 유료 Apple Developer Program 계정(개인 계정), APNs 키(.p8), 앱의 Push Notifications 기능
-- `ffmpeg-full`(Homebrew). 기본 `ffmpeg` 포뮬러는 freetype 없이 빌드되어 OSD에 쓰는 `drawtext` 필터가 없다. `brew install ffmpeg-full && brew unlink ffmpeg && brew link --force ffmpeg-full`로 PATH의 ffmpeg를 바꾼다. 도구는 PATH의 ffmpeg를 쓰고, PATH에 없으면 `/opt/homebrew/bin`·`/usr/local/bin`에서 찾는다
+- `ffmpeg-full`(Homebrew). 기본 `ffmpeg` 포뮬러는 freetype 없이 빌드되어 OSD에 쓰는 `drawtext` 필터가 없다. 실시간 송출의 `hevc_videotoolbox`와 VOD의 `libx265`도 `ffmpeg-full`에 들어 있다. `brew install ffmpeg-full && brew unlink ffmpeg && brew link --force ffmpeg-full`로 PATH의 ffmpeg를 바꾼다. 도구는 PATH의 ffmpeg를 쓰고, PATH에 없으면 `/opt/homebrew/bin`·`/usr/local/bin`에서 찾는다
 - 저장 공간: 실시간 7채널 × 2화질 × 30분(약 8GB) + 지난 날 VOD 7채널 × 3구간 × 10분(약 8GB)
 
 ## 보안 원칙

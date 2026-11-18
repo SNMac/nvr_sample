@@ -27,6 +27,8 @@ struct LiveStreamIntegrationTests {
         #expect(master.contains("RESOLUTION=1920x1080"))
         #expect(master.contains("RESOLUTION=854x480"))
         #expect(master.contains("1080/index.m3u8") && master.contains("480/index.m3u8"))
+        // H.265는 hvc1 태그여야 AVPlayer가 재생한다.
+        #expect(master.contains(#"CODECS="hvc1."#))
 
         for playlist in [variant, try body(RawHTTP.get("/live/nvr-1/ch1/480/index.m3u8", port: port))] {
             #expect(playlist.contains("#EXT-X-MAP:URI="))
@@ -45,6 +47,7 @@ struct LiveStreamIntegrationTests {
         #expect(initSegment.status == 200)
         #expect(initSegment.header("Content-Type") == "video/mp4")
         #expect(initSegment.body.range(of: Data("moov".utf8)) != nil)
+        #expect(initSegment.body.range(of: Data("hvc1".utf8)) != nil)
 
         let firstSegment = try #require(variant.split(separator: "\n").first { $0.hasSuffix(".m4s") })
         let segment = try RawHTTP.get("/live/nvr-1/ch1/1080/\(firstSegment)", port: port)
