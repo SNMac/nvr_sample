@@ -41,12 +41,14 @@ public final class NVRServer: Sendable {
         "fvm flutter run --dart-define=NVR_HOST=\(videoAddress)"
     }
 
-    /// 시작 검사(ffmpeg, devices.json, 채널 짝 파일, 원본 파일, Wi‑Fi 주소, 포트)를 통과하면
+    /// 시작 검사(ffmpeg와 그 drawtext 필터·송출 인코더, devices.json, 채널 짝 파일, 원본 파일, Wi‑Fi 주소, 포트)를 통과하면
     /// 영상 서버와 관리자 페이지를 열고 켜진 채널의 송출을 시작한다.
     public static func start(_ configuration: NVRConfiguration) async throws -> NVRServer {
         guard FileManager.default.isExecutableFile(atPath: configuration.ffmpegPath) else {
             throw NVRStartError.ffmpegNotFound(path: configuration.ffmpegPath)
         }
+        try FFmpegLocator.requireDrawtext(ffmpegPath: configuration.ffmpegPath)
+        try FFmpegLocator.requireEncoder(ffmpegPath: configuration.ffmpegPath)
         let catalog = try DeviceCatalog.load(from: configuration.devices)
         let manifest = try MediaManifest.load(from: configuration.mediaManifest)
         let channels = try catalog.liveChannels(

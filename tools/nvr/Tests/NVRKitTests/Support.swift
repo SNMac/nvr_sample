@@ -33,14 +33,22 @@ struct TestEnvironment {
         // 진짜 ffmpeg처럼 인자를 단 채로 떠 있어야 남은 ffmpeg 찾기에 걸리므로 `exec`하지 않는다.
         // 테스트가 SIGKILL로 죽여도(스스로 끝난 ffmpeg 흉내) 자식 sleep이 오래 남지 않도록 1초씩 되풀이하고,
         // 그 sleep이 테스트 출력 파이프를 붙잡지 않게 출력을 버린다(붙잡으면 `swift test`가 끝나지 않는다).
-        try writeFakeFFmpeg("""
-            trap 'kill $child 2>/dev/null; exit 0' TERM INT
-            while :; do
-              sleep 1 >/dev/null 2>&1 &
-              child=$!
-              wait $child
-            done
-            """)
+        try useFFmpeg()
+    }
+
+    /// 송출 ffmpeg의 몸통: 계속 떠 있다가 SIGTERM이면 끝난다.
+    private static let streamingBody = """
+        trap 'kill $child 2>/dev/null; exit 0' TERM INT
+        while :; do
+          sleep 1 >/dev/null 2>&1 &
+          child=$!
+          wait $child
+        done
+        """
+
+    /// 가짜 ffmpeg가 `-filters`·`-encoders` 물음에 답할 목록을 바꾼다(필터나 인코더가 없는 ffmpeg 흉내).
+    func useFFmpeg(filters: [String] = ["drawtext"], encoders: [String] = ["hevc_videotoolbox"]) throws {
+        try writeFakeFFmpeg(Self.streamingBody, filters: filters, encoders: encoders)
     }
 
     /// 가짜 ffmpeg를 SIGTERM을 받고 `seconds`초 뒤에야 끝나는 것으로 바꾼다(정리가 느린 ffmpeg).
@@ -61,9 +69,19 @@ struct TestEnvironment {
     }
 
     /// 인자 기록은 임시 파일에 다 쓴 뒤 이름을 바꾼다. 테스트가 쓰는 도중의 기록을 읽지 않도록.
-    private func writeFakeFFmpeg(_ body: String) throws {
+    /// `-filters`·`-encoders` 물음에는 진짜 ffmpeg 모양(" <플래그> <이름> <설명>")으로 답하고 끝난다.
+    /// 이 물음은 송출이 아니므로 인자 기록을 남기지 않는다.
+    private func writeFakeFFmpeg(
+        _ body: String, filters: [String] = ["drawtext"], encoders: [String] = ["hevc_videotoolbox"]
+    ) throws {
+        let filterLines = filters.map { " T.. \($0) V->V fake" }.joined(separator: "\n")
+        let encoderLines = encoders.map { " V....D \($0) fake" }.joined(separator: "\n")
         let script = """
             #!/bin/sh
+            case "$*" in
+              *-filters*) printf '%s\\n' "\(filterLines)"; exit 0 ;;
+              *-encoders*) printf '%s\\n' "\(encoderLines)"; exit 0 ;;
+            esac
             printf '%s\\n' "$@" > "\(argsLog.path)/$$.tmp" && mv "\(argsLog.path)/$$.tmp" "\(argsLog.path)/$$.args"
             \(body)
             """

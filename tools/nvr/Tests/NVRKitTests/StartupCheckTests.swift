@@ -32,6 +32,29 @@ struct StartupCheckTests {
         #expect(error?.description.contains("brew install") == true)
     }
 
+    @Test("ffmpeg에 시각 OSD용 drawtext 필터가 없으면 바꾸는 방법을 알려 주고 멈춘다")
+    func missingDrawtext() async throws {
+        let env = try TestEnvironment()
+        try env.useFFmpeg(filters: ["scale"])
+
+        let error = await #expect(throws: NVRStartError.self) { try await NVRServer.start(env.configuration()) }
+
+        #expect(error == .drawtextMissing(path: env.fakeFFmpeg.path))
+        #expect(error?.description.contains("ffmpeg-full") == true)
+        #expect(try await env.ffmpegLaunches(expected: 1, timeout: 0.3).isEmpty)
+    }
+
+    @Test("ffmpeg에 송출 인코더 hevc_videotoolbox가 없으면 알려 주고 멈춘다")
+    func missingEncoder() async throws {
+        let env = try TestEnvironment()
+        try env.useFFmpeg(encoders: ["libx264"])
+
+        let error = await #expect(throws: NVRStartError.self) { try await NVRServer.start(env.configuration()) }
+
+        #expect(error == .encoderMissing(path: env.fakeFFmpeg.path, encoder: "hevc_videotoolbox"))
+        #expect(try await env.ffmpegLaunches(expected: 1, timeout: 0.3).isEmpty)
+    }
+
     @Test("포트를 이미 쓰고 있으면 어느 포트인지 알려 주고 멈춘다")
     func portInUse() async throws {
         let env = try TestEnvironment()
