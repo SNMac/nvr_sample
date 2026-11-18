@@ -26,10 +26,14 @@ struct TestEnvironment {
         try Data("fake".utf8).write(to: mediaDirectory.appendingPathComponent("building-entrance.mp4"))
         try writeManifest(file: "building-entrance.mp4")
         // 받은 인자를 한 줄에 하나씩 기록하고 계속 떠 있는다.
+        // 진짜 ffmpeg처럼 인자를 단 채로 떠 있어야 남은 ffmpeg 찾기에 걸리므로 `exec`하지 않는다.
         let script = """
             #!/bin/sh
             printf '%s\\n' "$@" > "\(argsLog.path)/$$.args"
-            exec sleep 600
+            trap 'kill $child 2>/dev/null; exit 0' TERM INT
+            sleep 600 &
+            child=$!
+            wait $child
             """
         try Data(script.utf8).write(to: fakeFFmpeg)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeFFmpeg.path)

@@ -10,12 +10,17 @@ public final class NVRServer: Sendable {
 
     private let videoServer: HTTPServer
     private let streamer: LiveStreamer
+    private let watchdog: Process
 
-    private init(videoPort: UInt16, livePlaylistPaths: [String], videoServer: HTTPServer, streamer: LiveStreamer) {
+    private init(
+        videoPort: UInt16, livePlaylistPaths: [String], videoServer: HTTPServer, streamer: LiveStreamer,
+        watchdog: Process
+    ) {
         self.videoPort = videoPort
         self.livePlaylistPaths = livePlaylistPaths
         self.videoServer = videoServer
         self.streamer = streamer
+        self.watchdog = watchdog
     }
 
     /// 시작 검사(ffmpeg, 채널 짝 파일, 원본 파일, 포트)를 통과하면 영상 서버를 열고 송출을 시작한다.
@@ -37,12 +42,16 @@ public final class NVRServer: Sendable {
         let port = try await http.start()
 
         let liveRoot = configuration.hlsRoot.appendingPathComponent("live")
+        // 포트를 잡은 뒤에 치운다. 포트가 쓰이고 있으면(도구가 이미 켜져 있으면) 그 도구의 ffmpeg는 건드리지 않는다.
+        LeftoverFFmpeg.terminate(liveRoot: liveRoot)
         let streamer = LiveStreamer(ffmpegPath: configuration.ffmpegPath)
+        let watchdog: Process
         do {
             for (channel, source) in sources {
                 try streamer.start(
                     channel, source: source, outputDirectory: liveRoot.appendingPathComponent(channel.livePath))
             }
+            watchdog = try LeftoverFFmpeg.startWatchdog(liveRoot: liveRoot)
         } catch {
             streamer.stopAll()
             http.stop()
@@ -52,12 +61,14 @@ public final class NVRServer: Sendable {
             videoPort: port,
             livePlaylistPaths: manifest.channels.map { "/live/\($0.livePath)/master.m3u8" },
             videoServer: http,
-            streamer: streamer)
+            streamer: streamer,
+            watchdog: watchdog)
     }
 
     /// 송출(ffmpeg)을 모두 끝내고 영상 서버를 닫는다.
     public func stop() {
         streamer.stopAll()
+        watchdog.terminate()
         videoServer.stop()
     }
 }

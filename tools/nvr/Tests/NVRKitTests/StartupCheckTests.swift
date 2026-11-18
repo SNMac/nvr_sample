@@ -45,8 +45,27 @@ struct StartupCheckTests {
 
         #expect(error == .portInUse(host: "127.0.0.1", port: first.videoPort))
         #expect(error?.description.contains("127.0.0.1:\(first.videoPort)") == true)
-        // 두 번째 시작은 ffmpeg를 띄우지 않는다.
-        #expect(try await env.ffmpegLaunches(expected: 2, timeout: 0.3).count == 1)
+        // 두 번째 시작은 ffmpeg를 띄우지 않고, 켜져 있는 도구의 ffmpeg도 건드리지 않는다.
+        let launches = try await env.ffmpegLaunches(expected: 2, timeout: 0.3)
+        #expect(launches.count == 1)
+        #expect(launches.keys.allSatisfy(processIsAlive))
+    }
+
+    @Test("켤 때 같은 출력 폴더에 쓰고 있는 ffmpeg가 남아 있으면 끝내고 새로 띄운다")
+    func terminatesLeftoverFFmpeg() async throws {
+        let env = try TestEnvironment()
+        // 정리하지 못하고 끝난 지난 실행을 흉내 낸다: 멈추지 않은 도구의 ffmpeg가 같은 폴더에 쓰고 있다.
+        let previous = try await NVRServer.start(env.configuration())
+        defer { previous.stop() }
+        let leftover = try #require(try await env.ffmpegLaunches(expected: 1).keys.first)
+
+        let server = try await NVRServer.start(env.configuration())
+        defer { server.stop() }
+
+        #expect(!processIsAlive(leftover))
+        let launches = try await env.ffmpegLaunches(expected: 2)
+        #expect(launches.count == 2)
+        #expect(launches.keys.filter(processIsAlive).count == 1)
     }
 
     @Test("채널 짝 파일이 없거나 모양이 틀리면 알려 주고 멈춘다")
