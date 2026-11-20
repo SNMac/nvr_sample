@@ -21,14 +21,14 @@
         },
         {
           "no": 3,
-          "name": "하역장",
+          "name": "로비",
           "online": true,
           "still": "assets/mock/stills/nvr-1-ch3.jpg",
           "live": "http://{host}/live/nvr-1/ch3/master.m3u8"
         },
         {
           "no": 4,
-          "name": "로비",
+          "name": "도로",
           "online": true,
           "still": "assets/mock/stills/nvr-1-ch4.jpg",
           "live": "http://{host}/live/nvr-1/ch4/master.m3u8"
@@ -42,21 +42,21 @@
       "channels": [
         {
           "no": 1,
-          "name": "출입문",
+          "name": "통로",
           "online": true,
           "still": "assets/mock/stills/nvr-2-ch1.jpg",
           "live": "http://{host}/live/nvr-2/ch1/master.m3u8"
         },
         {
           "no": 2,
-          "name": "주차장",
+          "name": "작업장",
           "online": true,
           "still": "assets/mock/stills/nvr-2-ch2.jpg",
           "live": "http://{host}/live/nvr-2/ch2/master.m3u8"
         },
         {
           "no": 3,
-          "name": "하역장",
+          "name": "적재 구역",
           "online": true,
           "still": "assets/mock/stills/nvr-2-ch3.jpg",
           "live": "http://{host}/live/nvr-2/ch3/master.m3u8"
