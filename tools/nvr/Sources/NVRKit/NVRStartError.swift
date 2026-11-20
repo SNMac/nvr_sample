@@ -13,6 +13,8 @@ public enum NVRStartError: Error, Equatable, CustomStringConvertible {
     case invalidHost(String)
     case listenFailed(host: String, port: UInt16, reason: String)
     case noIPv4Address(interface: String)
+    case vodEncoderMissing(path: String, encoder: String)
+    case vodFailed(segment: String, status: Int32)
 
     /// 기본 Homebrew ffmpeg에는 drawtext가 없어 ffmpeg-full로 바꿔 쓴다.
     private static let ffmpegInstall = "brew install ffmpeg-full && brew unlink ffmpeg && brew link --force ffmpeg-full"
@@ -41,6 +43,10 @@ public enum NVRStartError: Error, Equatable, CustomStringConvertible {
             "\(host):\(port)에 서버를 열지 못했습니다: \(reason)"
         case .noIPv4Address(let interface):
             "인터페이스 \(interface)에 IPv4 주소가 없습니다. Wi‑Fi가 연결되어 있는지 보거나 --interface로 다른 인터페이스를 고르세요"
+        case .vodEncoderMissing(let path, let encoder):
+            "ffmpeg(\(path))에 지난 날 VOD 변환에 쓰는 \(encoder) 인코더가 없습니다. Homebrew의 ffmpeg-full을 쓰세요: \(Self.ffmpegInstall)"
+        case .vodFailed(let segment, let status):
+            "\(segment) 지난 날 VOD 변환 중 ffmpeg가 실패했습니다(종료 코드 \(status)). 위에 찍힌 ffmpeg 메시지를 보세요"
         }
     }
 }
