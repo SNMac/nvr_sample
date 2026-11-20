@@ -25,7 +25,7 @@ public struct VODConfiguration: Sendable {
 /// 지난 날 VOD 변환. 규칙은 `tools/README.md` 「지난 날 VOD」.
 public enum VODConverter {
     /// 지난 날 구간: 며칠 전, 시작 시각(시). 폴더 이름은 `d<며칠 전>-<HHmm>`(예: `d1-1400`).
-    static let segments: [(daysAgo: Int, hour: Int)] = [(1, 14), (3, 9), (5, 22)]
+    static let spans: [(daysAgo: Int, hour: Int)] = [(1, 14), (3, 9), (5, 22)]
 
     /// 구간 하나의 변환.
     private struct Job {
@@ -56,12 +56,12 @@ public enum VODConverter {
             guard FileManager.default.fileExists(atPath: source.path) else {
                 throw NVRStartError.sourceMissing(channel: label, path: source.path)
             }
-            return segments.map { segment in
-                let name = String(format: "d%d-%02d00", segment.daysAgo, segment.hour)
+            return spans.map { span in
+                let name = String(format: "d%d-%02d00", span.daysAgo, span.hour)
                 return Job(
                     label: "\(label) \(name)", source: source,
                     output: vodRoot.appendingPathComponent("\(channel.deviceId)/ch\(channel.channel)/\(name)"),
-                    clockOffset: segment.hour * 3600)
+                    clockOffset: span.hour * 3600)
             }
         }
 
@@ -89,7 +89,20 @@ public enum VODConverter {
         try process.run()
         process.waitUntilExit()
         guard process.terminationReason == .exit, process.terminationStatus == 0 else {
-            throw NVRStartError.vodFailed(segment: job.label, status: process.terminationStatus)
+            throw VODConversionError.ffmpegFailed(span: job.label, status: process.terminationStatus)
+        }
+    }
+}
+
+/// 지난 날 VOD 변환 중 생긴 오류(변환 전 검사의 오류는 `NVRStartError`). 터미널에 그대로 찍을 수 있는 문장을 준다.
+public enum VODConversionError: Error, Equatable, CustomStringConvertible {
+    /// 구간(예: `nvr-1 CH2 d1-1400`) 하나를 변환하던 ffmpeg가 실패했다.
+    case ffmpegFailed(span: String, status: Int32)
+
+    public var description: String {
+        switch self {
+        case .ffmpegFailed(let span, let status):
+            "\(span) 지난 날 VOD 변환 중 ffmpeg가 실패했습니다(종료 코드 \(status)). 위에 찍힌 ffmpeg 메시지를 보세요"
         }
     }
 }
