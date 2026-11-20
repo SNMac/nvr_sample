@@ -1,12 +1,12 @@
 import Foundation
 import Synchronization
 
-/// 영상 서버(원격 모드면 원격 관리자 페이지도)를 Wi‑Fi 주소에 열고, 켠 뒤 주소가 바뀌면 새 주소로 다시 연다.
-/// 포트는 처음 연 포트를 계속 쓴다(앱 실행 명령의 포트가 바뀌지 않게).
-final class VideoEndpoint: Sendable {
+/// Wi‑Fi 주소를 따라가는 리스너. 영상 서버와 원격 관리자 페이지를 Wi‑Fi 주소에 열고, 켠 뒤 주소가 바뀌면
+/// 새 주소로 다시 연다. 포트는 처음 연 포트를 계속 쓴다(앱 실행 명령과 원격 관리자 페이지의 포트가 바뀌지 않게).
+final class WiFiListener: Sendable {
     enum Status: Sendable, Equatable {
         case open(host: String)
-        /// 인터페이스에 IPv4 주소가 없어 영상 서버를 닫았다.
+        /// 인터페이스에 IPv4 주소가 없어 닫았다.
         case noAddress
         /// 새 주소에 열지 못했다. 다음 확인 때 다시 연다.
         case failed(host: String, reason: String)
@@ -44,7 +44,7 @@ final class VideoEndpoint: Sendable {
     var status: Status { state.withLock { $0.status } }
     var port: UInt16 { state.withLock { $0.port } }
 
-    /// 켤 때: 주소를 읽어 영상 서버를 연다. 주소가 없거나 열 수 없으면 던진다. 실제 포트를 돌려준다.
+    /// 켤 때: 주소를 읽어 연다. 주소가 없거나 열 수 없으면 던진다. 실제 포트를 돌려준다.
     func open(port requestedPort: UInt16) async throws -> UInt16 {
         let host = try readHost()
         let server = HTTPServer(host: host, port: requestedPort, handler: handler)
