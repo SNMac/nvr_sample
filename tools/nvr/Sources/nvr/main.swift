@@ -55,6 +55,24 @@ let dataDirectory = toolsDirectory
     .appendingPathComponent("nvr-sample_fragments")
 
 let repositoryDirectory = toolsDirectory.deletingLastPathComponent()
+// 지난 날 VOD는 서버를 켜지 않고 변환만 하고 끝난다.
+if makeVOD {
+    let hlsRoot = dataDirectory.appendingPathComponent("hls")
+    do {
+        let configuration = VODConfiguration(
+            hlsRoot: hlsRoot,
+            mediaDirectory: dataDirectory.appendingPathComponent("media"),
+            mediaManifest: toolsDirectory.appendingPathComponent("media.json"),
+            ffmpegPath: try FFmpegLocator.locate())
+        try VODConverter.convertAll(configuration) { print($0) }
+    } catch let error as NVRStartError {
+        fail(error.description)
+    } catch {
+        fail("\(error)")
+    }
+    print("지난 날 VOD를 만들었습니다: \(hlsRoot.appendingPathComponent("vod").path)")
+    exit(0)
+}
 let interface = interfaceName
 
 // 켠 뒤 Wi‑Fi 주소가 바뀌면 영상 서버가 새 주소로 다시 열리고 여기로 알려 온다.

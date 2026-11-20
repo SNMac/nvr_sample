@@ -109,25 +109,4 @@ struct LiveStreamIntegrationTests {
         Issue.record("\(path)에 조각 \(segments)개가 생기지 않았습니다")
         throw CancellationError()
     }
-
-    /// ffmpeg 내장 테스트 영상(`lavfi testsrc`)으로 1080p·30fps 원본을 만든다.
-    private func makeTestSource(ffmpeg: String, to url: URL) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: ffmpeg)
-        process.arguments = [
-            "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=30", "-t", "5",
-            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", url.path,
-        ]
-        try process.run()
-        process.waitUntilExit()
-        try #require(process.terminationStatus == 0)
-    }
-
-    private func findExecutable(_ name: String) -> String? {
-        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        return (path.split(separator: ":").map(String.init) + ["/opt/homebrew/bin", "/usr/local/bin"])
-            .map { "\($0)/\(name)" }
-            .first { FileManager.default.isExecutableFile(atPath: $0) }
-    }
 }
