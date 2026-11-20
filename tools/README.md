@@ -60,7 +60,7 @@ NVR_INTEGRATION=1 swift test --filter Integration   # 느린 통합 테스트. �
 - 조건: 1080p 이상, CCTV처럼 고정된 시점, 10초 이상(길수록 반복 이음새가 덜 보인다), 채널마다 다른 영상.
 - 받은 원본은 `media/original/`에 두고, ffmpeg로 1920×1080·30fps·음성과 데이터 스트림 없음(`-an -dn -sn`)·높은 화질(x264 CRF 18)로 한 번 맞춘 파일을 `media/`에 둔다. 송출, VOD, 정지 이미지는 모두 이 파일에서 시작한다. 원본마다 해상도(4K, 1440p)와 fps(23.976~30)가 달라 실시간 부하가 커지고 2초 조각이 어긋나는 것을 막는다.
 - 고른 영상은 `tools/media.json`에 출처 URL과 라이선스를 적는다. 다른 컴퓨터에서도 이 파일로 원본을 다시 받는다.
-- 장치 목록 정지 이미지도 같은 원본에서 뽑는다([영상 소스 「구성」](../docs/구현/영상-소스.md#구성)).
+- 장치 목록 정지 이미지는 실시간 송출이 만든다(「실시간 송출」).
 
 ## 실시간 송출
 
@@ -69,6 +69,7 @@ NVR_INTEGRATION=1 swift test --filter Integration   # 느린 통합 테스트. �
 - 목록에는 최근 30분의 조각을 남긴다(2초 조각 900개, `-hls_list_size 900`, `delete_segments`). 이 30분이 앱의 오늘 타임라인이다([ADR 0004](../docs/adr/0004-오늘-타임라인은-실시간-송출의-최근-30분.md)).
 - `program_date_time`을 넣는다. 오늘 타임라인 이동과 4분할 녹화의 채널 간 시각 맞추기에 쓴다.
 - 조각은 fMP4로 만든다([ADR 0003](../docs/adr/0003-녹화는-hls-조각을-받아-이어-붙인다.md)).
+- **정지 이미지:** 같은 ffmpeg가 OSD가 박힌 장면을 1분마다 채널 폴더의 `still.jpg`(640×360)로 덮어쓴다(`fps=1/60`, `-update 1`). 앱이 반쯤 쓴 파일을 받지 않게 임시 파일에 쓴 뒤 이름을 바꾼다(`-atomic_writing 1`). 경로는 `hls/live/<deviceId>/ch<번호>/still.jpg`이고 앱의 `devices.json` `still` URL과 맞춘다. 영상 서버는 응답에 파일 수정 시각을 `Last-Modified`로 붙인다. 앱은 이 값을 "기준" 시각으로 쓴다(기능명세 F-장치-02). 송출을 멈춰도 마지막 이미지는 남는다([ADR 0010](../docs/adr/0010-정지-이미지는-mac-mini가-내보낸다.md)).
 - 영상 OSD로 송출 순간의 시각(`localtime`)을 오른쪽 위에 박는다([영상 소스](../docs/구현/영상-소스.md#구성)). 앱의 패널 시각(`program_date_time` 기준)과 0.5초 안으로 맞아야 하므로, 인코더가 프레임을 오래 쥐지 않게 한다(`-realtime 1 -bf 0`, [영상 소스 「실시간」](../docs/구현/영상-소스.md#실시간)).
 - **인코더: 하드웨어 H.265 `hevc_videotoolbox`**(`-realtime 1 -bf 0 -profile:v main -tag:v hvc1 -g 60`, [ADR 0009](../docs/adr/0009-영상은-h265로-인코딩한다.md)). `hvc1` 태그여야 AVPlayer가 재생하고, GOP는 조각과 같은 2초다.
 - **다시 켤 때:** 채널을 멈췄다 다시 켜거나 도구를 다시 켜도 목록을 이어 쓴다(`append_list`). 꺼져 있던 동안은 빈 시간이 되고, 그 자리에 `EXT-X-DISCONTINUITY`가 들어간다. ffmpeg는 목록을 처음 쓸 때도 맨 앞에 `EXT-X-DISCONTINUITY`를 하나 넣는다.
