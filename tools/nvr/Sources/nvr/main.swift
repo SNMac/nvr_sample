@@ -70,6 +70,16 @@ let announceAddress: @Sendable (String?) -> Void = { address in
     }
 }
 
+// 원격 모드에서 Wi‑Fi 주소가 바뀌면 원격 관리자 페이지도 새 주소로 다시 열리고 여기로 알려 온다.
+let announceRemoteAdmin: @Sendable (String?) -> Void = { address in
+    if let address {
+        print("Wi‑Fi 주소가 바뀌어 원격 관리자 페이지를 새 주소로 다시 열었습니다: http://\(address)/")
+    } else {
+        print("Wi‑Fi 인터페이스(\(interface))에 IPv4 주소가 없어 원격 관리자 페이지를 닫았습니다. "
+            + "이 Mac의 관리자 페이지(127.0.0.1)는 그대로입니다.")
+    }
+}
+
 let server: NVRServer
 do {
     let ffmpeg = try FFmpegLocator.locate()
@@ -82,6 +92,14 @@ do {
         mediaManifest: toolsDirectory.appendingPathComponent("media.json"),
         devices: repositoryDirectory.appendingPathComponent("assets/mock/devices.json"),
         ffmpegPath: ffmpeg)
+    if remoteAdmin {
+        // 허용 서브넷은 요청마다 인터페이스에서 읽어 주소가 바뀌어도 따라간다.
+        configuration.remoteAdminHost = { try NetworkInterface.ipv4Address(of: interface) }
+        configuration.adminAllowedSubnets = {
+            [.loopback] + [try? NetworkInterface.ipv4Subnet(of: interface)].compactMap { $0 }
+        }
+        configuration.onRemoteAdminAddressChange = announceRemoteAdmin
+    }
     configuration.onVideoAddressChange = announceAddress
     server = try await NVRServer.start(configuration)
 } catch let error as NVRStartError {
@@ -91,11 +109,20 @@ do {
 }
 
 let videoAddress = "\(server.videoHost ?? "?"):\(server.videoPort)"
+let adminAddress = "http://\(NVRServer.adminHost):\(server.adminPort)/"
+let adminLines = if remoteAdmin {
+    """
+    관리자 페이지: \(adminAddress) (이 Mac)
+      원격 관리자 페이지: http://\(server.remoteAdminHost ?? "?"):\(server.adminPort)/ (같은 Wi‑Fi에서)
+    """
+} else {
+    "관리자 페이지: \(adminAddress) (이 Mac에서만)"
+}
 print("""
     NVR 시연 도구를 켰습니다.
       영상 서버: http://\(videoAddress)/
       송출: \(server.livePlaylistPaths.count)채널
-      관리자 페이지: http://\(NVRServer.adminHost):\(server.adminPort)/ (이 Mac에서만)
+      \(adminLines)
       앱 실행: \(NVRServer.appRunCommand(videoAddress: videoAddress))
     끄려면 Ctrl‑C
     """)

@@ -84,7 +84,9 @@ final class HTTPServer: Sendable {
         }
         parameters.requiredLocalEndpoint = .hostPort(
             host: .ipv4(address), port: NWEndpoint.Port(rawValue: requestedPort) ?? .any)
-        parameters.allowLocalEndpointReuse = false
+        // 원격 모드는 관리자 페이지를 127.0.0.1과 Wi‑Fi 주소의 같은 포트에 연다. Network.framework는 먼저 연 리스너가
+        // 재사용을 허락하지 않으면 다른 주소의 같은 포트도 EADDRINUSE로 막는다. 같은 주소·같은 포트는 그래도 막힌다(`portInUse`).
+        parameters.allowLocalEndpointReuse = true
 
         let listener = try NWListener(using: parameters)
         state.withLock { $0.listener = listener }
