@@ -2,15 +2,14 @@ import Foundation
 
 /// 관리자 페이지(127.0.0.1:8081). 채널별 송출 상태와 정지·다시 시작, 앱 실행 명령.
 struct AdminPage: Sendable {
+    let access: AdminAccess
     let channels: [LiveChannel]
     let streamer: LiveStreamer
     let video: VideoEndpoint
 
-    /// 브라우저가 이 페이지를 부르는 이름. 다른 이름(DNS 리바인딩)으로 온 요청은 받지 않는다.
-    private static let allowedHosts: Set<String> = ["127.0.0.1", "localhost"]
-
     func handle(_ request: HTTPRequest) -> HTTPResponse {
-        guard let host = request.headers["host"], Self.allowedHosts.contains(Self.hostname(host)) else {
+        guard access.allows(request.remoteAddress) else { return .text(403, "허용하지 않는 곳에서 온 요청입니다") }
+        guard let host = request.headers["host"], access.allowedHosts().contains(Self.hostname(host)) else {
             return .text(403, "허용하지 않는 주소입니다")
         }
         let path = request.target.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0]
