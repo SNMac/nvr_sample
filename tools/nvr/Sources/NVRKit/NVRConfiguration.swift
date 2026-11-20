@@ -35,6 +35,11 @@ public struct NVRConfiguration: Sendable {
     public var addressCheckInterval: Duration = .seconds(3)
     /// 켠 뒤 영상 서버 주소가 바뀌면 부른다. 새 `주소:포트`, 주소가 사라져 영상 서버를 닫았으면 nil.
     public var onVideoAddressChange: @Sendable (String?) -> Void = { _ in }
+    /// 관리자 페이지에서 입력한 알림 설정(기기 토큰, Key ID, Team ID, 키 파일 경로)을 저장하는 파일.
+    /// 켤 때 읽는다. nil이면 저장하지 않고 메모리에만 둔다.
+    public var notificationSettingsFile: URL? = nil
+    /// APNs 요청에 쓰는 세션 설정. 테스트는 가짜 APNs로 보내는 설정을 넣는다.
+    public var apnsSession: URLSessionConfiguration = .ephemeral
 
     public init(
         videoHost: @escaping @Sendable () throws -> String,
