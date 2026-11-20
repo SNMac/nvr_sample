@@ -22,12 +22,14 @@ struct VideoServer: Sendable {
         case .success(let url): file = url
         case .failure(let rejection): return rejection.response
         }
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory), !isDirectory.boolValue,
-              let body = try? Data(contentsOf: file)
-        else { return .text(404, "없는 경로입니다") }
+        guard let (body, modified) = Self.read(file) else { return .text(404, "없는 경로입니다") }
 
         var headers = [("Content-Type", Self.contentType(for: file.pathExtension))]
+        if Self.isStill(file) {
+            // 정지 이미지는 1분마다 새 장면으로 덮어쓴다. 앱은 Last-Modified를 그 장면의 시각으로 쓴다(F-장치-02).
+            headers.append(("Last-Modified", Self.httpDate(modified)))
+            headers.append(("Cache-Control", "no-cache"))
+        }
         if let channel = Self.liveChannel(ofPlaylist: file, under: root) {
             // 멈춘 채널은 목록이 없는 것처럼 답한다. 앱이 "영상을 받을 수 없음"으로 구분한다(F-공통-04).
             guard isLive(channel) else { return .text(404, "송출하지 않는 채널입니다") }
@@ -62,12 +64,41 @@ struct VideoServer: Sendable {
         return .success(resolved)
     }
 
+    /// 일반 파일의 내용과 수정 시각(초 단위로 내림). 폴더나 없는 파일이면 nil.
+    /// 둘을 연 파일 하나에서 읽는다. 그 사이 ffmpeg가 정지 이미지를 새 파일로 바꿔 넣어도
+    /// 내용과 시각이 서로 다른 장면의 것이 되지 않도록.
+    private static func read(_ file: URL) -> (Data, Date)? {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              let body = try? handle.readToEnd() ?? Data()
+        else { return nil }
+        return (body, Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec)))
+    }
+
     private static func contentType(for pathExtension: String) -> String {
         switch pathExtension.lowercased() {
         case "m3u8": "application/vnd.apple.mpegurl"
         case "m4s", "mp4": "video/mp4"
+        case "jpg", "jpeg": "image/jpeg"
         default: "application/octet-stream"
         }
+    }
+
+    /// 실시간 송출이 채널 폴더에 쓰는 정지 이미지(`still.jpg`).
+    private static func isStill(_ file: URL) -> Bool {
+        ["jpg", "jpeg"].contains(file.pathExtension.lowercased())
+    }
+
+    /// HTTP 날짜(RFC 9110 IMF-fixdate). 예: `Wed, 18 Nov 2026 11:06:40 GMT`.
+    /// `Date.formatted(.http)`는 macOS 26부터라 쓰지 않는다.
+    private static func httpDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "GMT")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        return formatter.string(from: date)
     }
 
     /// 실시간 송출 목록(`live/<deviceId>/ch<번호>/` 아래의 `.m3u8`)이면 그 채널(`nvr-1/ch1`).
