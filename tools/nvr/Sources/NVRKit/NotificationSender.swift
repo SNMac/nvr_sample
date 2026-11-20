@@ -176,16 +176,14 @@ struct ProviderToken: Sendable {
         case invalid
     }
 
-    let keyId: String
-    let teamId: String
-    let keyPath: String
+    /// 이 토큰을 만든 설정. 설정이 같을 때만 다시 쓴다.
+    let settings: NotificationSettings
     let issuedAt: Date
     /// `authorization: bearer` 뒤에 붙는 JWT.
     let value: String
 
     func isUsable(for settings: NotificationSettings, at now: Date) -> Bool {
-        keyId == settings.keyId && teamId == settings.teamId && keyPath == settings.keyPath
-            && now.timeIntervalSince(issuedAt) < Self.lifetime
+        self.settings == settings && now.timeIntervalSince(issuedAt) < Self.lifetime
     }
 
     static func make(for settings: NotificationSettings, issuedAt: Date) throws(Failure) -> ProviderToken {
@@ -210,8 +208,7 @@ struct ProviderToken: Sendable {
         guard let signature = try? key.signature(for: Data(signingInput.utf8)) else { throw .invalid }
         // JWT의 ES256 서명은 DER이 아니라 r‖s 64바이트다.
         return ProviderToken(
-            keyId: settings.keyId, teamId: settings.teamId, keyPath: settings.keyPath, issuedAt: issuedAt,
-            value: "\(signingInput).\(base64URL(signature.rawRepresentation))")
+            settings: settings, issuedAt: issuedAt, value: "\(signingInput).\(base64URL(signature.rawRepresentation))")
     }
 
     private static func base64URL(_ data: Data) -> String {
