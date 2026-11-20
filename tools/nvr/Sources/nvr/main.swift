@@ -9,8 +9,11 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let videoPort: UInt16 = 8080
 let adminPort: UInt16 = 8081
 let usage = """
-    사용법: swift run nvr [--interface <이름>]
+    사용법: swift run nvr [--interface <이름>] [--remote-admin]
+           swift run nvr make-vod
       --interface <이름>  영상 서버를 열 Wi‑Fi 인터페이스(기본 en1, 인터넷 공유 중이면 bridge100)
+      --remote-admin      같은 Wi‑Fi의 휴대폰·PC에서도 관리자 페이지를 연다(Wi‑Fi 서브넷에서 온 요청만 받는다)
+      make-vod            지난 날 VOD를 만든다(한 번만. 다시 만들면 이전 결과를 덮어쓴다)
     """
 
 func fail(_ message: String) -> Never {
@@ -20,12 +23,18 @@ func fail(_ message: String) -> Never {
 
 // 인자
 var interfaceName = "en1"
+var remoteAdmin = false
+var makeVOD = false
 var arguments = CommandLine.arguments.dropFirst()
 while let argument = arguments.popFirst() {
     switch argument {
     case "--interface":
         guard let value = arguments.popFirst() else { fail("--interface 뒤에 인터페이스 이름이 필요합니다\n\(usage)") }
         interfaceName = value
+    case "--remote-admin":
+        remoteAdmin = true
+    case "make-vod":
+        makeVOD = true
     case "-h", "--help":
         print(usage)
         exit(0)

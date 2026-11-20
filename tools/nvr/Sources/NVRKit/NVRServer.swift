@@ -65,7 +65,11 @@ public final class NVRServer: Sendable {
             interval: configuration.addressCheckInterval, onChange: configuration.onVideoAddressChange)
         let videoPort = try await video.open(port: configuration.videoPort)
 
-        let page = AdminPage(channels: channels, streamer: streamer, video: video)
+        let page = AdminPage(
+            channels: channels,
+            streamer: streamer,
+            video: video,
+        )
         let admin = HTTPServer(host: adminHost, port: configuration.adminPort, handler: page.handle)
         let adminPort: UInt16
         do {

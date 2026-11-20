@@ -7,6 +7,10 @@ struct HTTPRequest: Sendable {
     /// 요청 줄의 대상 그대로(퍼센트 인코딩 포함).
     let target: String
     let headers: [String: String]
+    /// 본문(`Content-Length`만큼). 관리자 페이지의 POST 폼이 쓴다. 없으면 빈 값.
+    var body = Data()
+    /// 연결의 원격 IPv4 주소. 관리자 페이지가 허용 서브넷을 검사할 때 쓴다. IPv4가 아니면 nil.
+    var remoteAddress: IPv4Address?
 }
 
 struct HTTPResponse: Sendable {
@@ -48,6 +52,8 @@ final class HTTPServer: Sendable {
     typealias Handler = @Sendable (HTTPRequest) -> HTTPResponse
 
     private static let maxHeaderBytes = 16 * 1024
+    /// 본문의 최대 크기. 관리자 페이지 폼만 본문을 쓴다.
+    private static let maxBodyBytes = 64 * 1024
     private static let idleTimeout: TimeInterval = 10
 
     private let host: String
@@ -144,11 +150,32 @@ final class HTTPServer: Sendable {
             var buffer = buffer
             if let data { buffer.append(data) }
             if let end = buffer.range(of: Data("\r\n\r\n".utf8)) {
+                guard var request = Self.parse(buffer[..<end.lowerBound]) else {
+                    idleTimer.cancel()
+                    respond(.text(400, "잘못된 요청"), on: connection)
+                    return
+                }
+                // 본문은 `Content-Length`만큼 더 받는다. 다 받기 전에는 유휴 시간 제한을 풀지 않는다.
+                guard let length = Self.contentLength(request), length <= Self.maxBodyBytes else {
+                    idleTimer.cancel()
+                    let tooLarge = Self.contentLength(request) != nil
+                    respond(tooLarge ? .text(413, "요청 본문이 너무 큽니다") : .text(400, "잘못된 요청"), on: connection)
+                    return
+                }
+                let bodyStart = end.upperBound
+                if buffer.count - bodyStart < length {
+                    if isComplete || error != nil {
+                        connection.cancel()
+                    } else {
+                        receive(on: connection, buffer: buffer, idleTimer: idleTimer)
+                    }
+                    return
+                }
                 idleTimer.cancel()
-                let head = buffer[..<end.lowerBound]
+                request.body = Data(buffer[bodyStart...].prefix(length))
+                request.remoteAddress = Self.remoteIPv4(of: connection)
                 // 연결마다 전용 큐에서 돌므로 여기서 파일을 읽어도 다른 연결을 막지 않는다.
-                let response = Self.parse(head).map(handler) ?? .text(400, "잘못된 요청")
-                respond(response, on: connection)
+                respond(handler(request), on: connection)
             } else if buffer.count > Self.maxHeaderBytes {
                 idleTimer.cancel()
                 respond(.text(413, "요청 헤더가 너무 큽니다"), on: connection)
@@ -163,6 +190,19 @@ final class HTTPServer: Sendable {
     private func respond(_ response: HTTPResponse, on connection: NWConnection) {
         connection.send(content: response.serialized(), contentContext: .finalMessage, isComplete: true,
                         completion: .contentProcessed { _ in connection.cancel() })
+    }
+
+    /// `Content-Length`(없으면 0). 숫자가 아니거나 음수면 nil.
+    private static func contentLength(_ request: HTTPRequest) -> Int? {
+        guard let value = request.headers["content-length"] else { return 0 }
+        guard let length = Int(value), length >= 0 else { return nil }
+        return length
+    }
+
+    /// 연결의 원격 주소(IPv4일 때만).
+    private static func remoteIPv4(of connection: NWConnection) -> IPv4Address? {
+        guard case .hostPort(host: .ipv4(let address), port: _) = connection.endpoint else { return nil }
+        return address
     }
 
     private static func parse(_ head: Data) -> HTTPRequest? {
