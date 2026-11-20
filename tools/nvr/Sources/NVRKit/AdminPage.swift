@@ -5,7 +5,7 @@ struct AdminPage: Sendable {
     let access: AdminAccess
     let channels: [LiveChannel]
     let streamer: LiveStreamer
-    let video: VideoEndpoint
+    let videoListener: WiFiListener
     let sender: NotificationSender
 
     func handle(_ request: HTTPRequest) -> HTTPResponse {
@@ -66,13 +66,13 @@ struct AdminPage: Sendable {
                 """
         }.joined(separator: "\n")
 
-        let appRun = switch video.status {
+        let appRun = switch videoListener.status {
         case .open(let host):
-            "<p><code>\(Self.escape(NVRServer.appRunCommand(videoAddress: "\(host):\(video.port)")))</code></p>"
+            "<p><code>\(Self.escape(NVRServer.appRunCommand(videoAddress: "\(host):\(videoListener.port)")))</code></p>"
         case .noAddress:
             "<p class=\"off\">Wi‑Fi 인터페이스에 IPv4 주소가 없습니다. 영상 서버를 닫았습니다. 주소가 생기면 다시 엽니다.</p>"
         case .failed(let host, let reason):
-            "<p class=\"off\">새 주소 \(Self.escape(host)):\(video.port)에 영상 서버를 열지 못했습니다. 다시 해 보는 중입니다. (\(Self.escape(reason)))</p>"
+            "<p class=\"off\">새 주소 \(Self.escape(host)):\(videoListener.port)에 영상 서버를 열지 못했습니다. 다시 해 보는 중입니다. (\(Self.escape(reason)))</p>"
         }
 
         return """
