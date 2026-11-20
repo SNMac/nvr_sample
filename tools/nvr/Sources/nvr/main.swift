@@ -109,12 +109,12 @@ do {
         mediaDirectory: dataDirectory.appendingPathComponent("media"),
         mediaManifest: toolsDirectory.appendingPathComponent("media.json"),
         devices: repositoryDirectory.appendingPathComponent("assets/mock/devices.json"),
-        ffmpegPath: ffmpeg)
+        ffmpegPath: ffmpeg,
+        notificationSettingsFile: toolsDirectory.appendingPathComponent("secrets/config.json"))
     if remoteAdmin {
         configuration.remoteAdmin = .interface(interface, onAddressChange: announceRemoteAdmin)
     }
     configuration.onVideoAddressChange = announceAddress
-    configuration.notificationSettingsFile = toolsDirectory.appendingPathComponent("secrets/config.json")
     server = try await NVRServer.start(configuration)
 } catch let error as NVRStartError {
     fail(error.description)

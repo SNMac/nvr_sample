@@ -29,7 +29,7 @@ final class NotificationSender: Sendable {
         case keyInvalid(path: String)
     }
 
-    private let settingsFile: URL?
+    private let settingsFile: URL
     private let session: URLSession
     private let state: Mutex<State>
 
@@ -42,12 +42,11 @@ final class NotificationSender: Sendable {
     }
 
     /// 설정 파일이 있으면 읽는다. 없거나 읽을 수 없으면 빈 설정으로 시작한다.
-    init(settingsFile: URL?, session configuration: URLSessionConfiguration) {
+    init(settingsFile: URL, session configuration: URLSessionConfiguration) {
         self.settingsFile = settingsFile
         // 세션 하나를 계속 쓴다. APNs 연결(HTTP/2)을 다시 쓰고, provider token 규칙도 연결 단위다.
         session = URLSession(configuration: configuration)
-        let saved = settingsFile
-            .flatMap { try? Data(contentsOf: $0) }
+        let saved = (try? Data(contentsOf: settingsFile))
             .flatMap { try? JSONDecoder().decode(NotificationSettings.self, from: $0) }
         state = Mutex(State(settings: saved ?? NotificationSettings()))
     }
@@ -57,16 +56,14 @@ final class NotificationSender: Sendable {
     /// 설정을 바꾸고 설정 파일에 저장한다. 폴더가 없으면 만든다. 파일은 이 사용자만 읽는다(0600).
     /// 만들어 둔 provider token은 버린다(같은 경로의 키 파일을 바꿨을 수도 있다).
     func save(_ settings: NotificationSettings) throws {
-        if let settingsFile {
-            let fm = FileManager.default
-            try fm.createDirectory(
-                at: settingsFile.deletingLastPathComponent(), withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700])
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try encoder.encode(settings).write(to: settingsFile, options: .atomic)
-            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: settingsFile.path)
-        }
+        let fm = FileManager.default
+        try fm.createDirectory(
+            at: settingsFile.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        try encoder.encode(settings).write(to: settingsFile, options: .atomic)
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: settingsFile.path)
         state.withLock {
             $0.settings = settings
             $0.token = nil
