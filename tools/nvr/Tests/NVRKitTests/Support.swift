@@ -68,6 +68,13 @@ struct TestEnvironment {
         try writeFakeFFmpeg("exit 1")
     }
 
+    /// 가짜 ffmpeg를 인자를 기록한 뒤 `status`로 곧바로 끝나는 것으로 바꾼다(끝까지 변환하는 지난 날 VOD ffmpeg).
+    func useFinishingFFmpeg(
+        filters: [String] = ["drawtext"], encoders: [String] = ["hevc_videotoolbox", "libx265"], status: Int32 = 0
+    ) throws {
+        try writeFakeFFmpeg("exit \(status)", filters: filters, encoders: encoders)
+    }
+
     /// 인자 기록은 임시 파일에 다 쓴 뒤 이름을 바꾼다. 테스트가 쓰는 도중의 기록을 읽지 않도록.
     /// `-filters`·`-encoders` 물음에는 진짜 ffmpeg 모양(" <플래그> <이름> <설명>")으로 답하고 끝난다.
     /// 이 물음은 송출이 아니므로 인자 기록을 남기지 않는다.
@@ -139,11 +146,13 @@ struct TestEnvironment {
             mediaDirectory: mediaDirectory,
             mediaManifest: manifest,
             devices: devices,
-            ffmpegPath: (ffmpeg ?? fakeFFmpeg).path
+            ffmpegPath: (ffmpeg ?? fakeFFmpeg).path,
+            notificationSettingsFile: root.appendingPathComponent("secrets/config.json")
         )
         // 테스트가 오래 기다리지 않도록 짧게 줄인다.
         configuration.restartPolicy = RestartPolicy(delay: .milliseconds(100), quickExit: .seconds(1), maxQuickExits: 3)
         configuration.addressCheckInterval = .milliseconds(100)
+        configuration.apnsSession = APNsStub.sessionConfiguration()  // 진짜 APNs로 나가지 않게
         return configuration
     }
 
@@ -249,8 +258,10 @@ struct RawResponse {
 }
 
 enum RawHTTP {
-    static func send(_ request: String, port: UInt16, host: String = "127.0.0.1") throws -> RawResponse {
-        let fd = try connect(port: port, host: host)
+    static func send(
+        _ request: String, port: UInt16, host: String = "127.0.0.1", from source: String? = nil
+    ) throws -> RawResponse {
+        let fd = try connect(port: port, host: host, from: source)
         defer { close(fd) }
         let bytes = Array(request.utf8)
         _ = bytes.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
@@ -269,10 +280,26 @@ enum RawHTTP {
     }
 
     /// 연결만 열고 아무것도 보내지 않는 소켓. 닫는 것은 호출한 쪽이 한다.
-    static func connect(port: UInt16, host: String = "127.0.0.1") throws -> Int32 {
+    /// `source`를 주면 이 Mac의 그 주소에서 연결한다(서버가 보는 원격 주소가 그 주소가 된다).
+    static func connect(port: UInt16, host: String = "127.0.0.1", from source: String? = nil) throws -> Int32 {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         var timeout = timeval(tv_sec: 5, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        if let source {
+            var local = sockaddr_in()
+            local.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            local.sin_family = sa_family_t(AF_INET)
+            inet_pton(AF_INET, source, &local.sin_addr)
+            let bound = withUnsafePointer(to: &local) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+            guard bound == 0 else {
+                close(fd)
+                throw POSIXError(.EADDRNOTAVAIL)
+            }
+        }
         var addr = sockaddr_in()
         addr.sin_family = sa_family_t(AF_INET)
         addr.sin_port = port.bigEndian

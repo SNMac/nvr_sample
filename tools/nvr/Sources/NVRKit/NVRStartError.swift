@@ -4,7 +4,8 @@ import Foundation
 public enum NVRStartError: Error, Equatable, CustomStringConvertible {
     case ffmpegNotFound(path: String)
     case drawtextMissing(path: String)
-    case encoderMissing(path: String, encoder: String)
+    /// `purpose`: 그 인코더를 쓰는 곳(예: 실시간 송출, 지난 날 VOD 변환).
+    case encoderMissing(path: String, encoder: String, purpose: String)
     case manifestUnreadable(path: String, reason: String)
     case devicesUnreadable(path: String, reason: String)
     case pairMissing(channel: String, manifest: String)
@@ -23,8 +24,8 @@ public enum NVRStartError: Error, Equatable, CustomStringConvertible {
             "ffmpeg를 찾지 못했습니다(\(path)). 설치: \(Self.ffmpegInstall)"
         case .drawtextMissing(let path):
             "ffmpeg(\(path))에 시각 OSD에 쓰는 drawtext 필터가 없습니다. 바꾸기: \(Self.ffmpegInstall)"
-        case .encoderMissing(let path, let encoder):
-            "ffmpeg(\(path))에 실시간 송출에 쓰는 \(encoder) 인코더가 없습니다. Homebrew의 ffmpeg-full을 쓰세요: \(Self.ffmpegInstall)"
+        case .encoderMissing(let path, let encoder, let purpose):
+            "ffmpeg(\(path))에 \(purpose)에 쓰는 \(encoder) 인코더가 없습니다. Homebrew의 ffmpeg-full을 쓰세요: \(Self.ffmpegInstall)"
         case .manifestUnreadable(let path, let reason):
             "채널 짝 파일을 읽지 못했습니다(\(path)): \(reason)"
         case .devicesUnreadable(let path, let reason):
