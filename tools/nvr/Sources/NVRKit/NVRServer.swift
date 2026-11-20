@@ -79,6 +79,7 @@ public final class NVRServer: Sendable {
             channels: channels,
             streamer: streamer,
             video: video,
+            sender: NotificationSender(settingsFile: configuration.notificationSettingsFile, session: configuration.apnsSession),
         )
         let admin = HTTPServer(host: adminHost, port: configuration.adminPort, handler: page.handle)
         let adminPort: UInt16
