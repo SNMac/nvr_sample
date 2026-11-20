@@ -1,0 +1,72 @@
+{
+  "devices": [
+    {
+      "id": "nvr-1",
+      "name": "본사 1층 NVR",
+      "stillsAt": { "dayOffset": 0, "time": "14:20:00" },
+      "channels": [
+        {
+          "no": 1,
+          "name": "정문",
+          "online": true,
+          "still": "assets/mock/stills/nvr-1-ch1.jpg",
+          "live": "http://{host}/live/nvr-1/ch1/master.m3u8"
+        },
+        {
+          "no": 2,
+          "name": "주차장",
+          "online": true,
+          "still": "assets/mock/stills/nvr-1-ch2.jpg",
+          "live": "http://{host}/live/nvr-1/ch2/master.m3u8"
+        },
+        {
+          "no": 3,
+          "name": "하역장",
+          "online": true,
+          "still": "assets/mock/stills/nvr-1-ch3.jpg",
+          "live": "http://{host}/live/nvr-1/ch3/master.m3u8"
+        },
+        {
+          "no": 4,
+          "name": "로비",
+          "online": true,
+          "still": "assets/mock/stills/nvr-1-ch4.jpg",
+          "live": "http://{host}/live/nvr-1/ch4/master.m3u8"
+        }
+      ]
+    },
+    {
+      "id": "nvr-2",
+      "name": "물류센터 NVR",
+      "stillsAt": { "dayOffset": 0, "time": "14:18:00" },
+      "channels": [
+        {
+          "no": 1,
+          "name": "출입문",
+          "online": true,
+          "still": "assets/mock/stills/nvr-2-ch1.jpg",
+          "live": "http://{host}/live/nvr-2/ch1/master.m3u8"
+        },
+        {
+          "no": 2,
+          "name": "주차장",
+          "online": true,
+          "still": "assets/mock/stills/nvr-2-ch2.jpg",
+          "live": "http://{host}/live/nvr-2/ch2/master.m3u8"
+        },
+        {
+          "no": 3,
+          "name": "하역장",
+          "online": true,
+          "still": "assets/mock/stills/nvr-2-ch3.jpg",
+          "live": "http://{host}/live/nvr-2/ch3/master.m3u8"
+        },
+        {
+          "no": 4,
+          "name": "사무실",
+          "online": false
+        }
+      ]
+    }
+  ]
+}

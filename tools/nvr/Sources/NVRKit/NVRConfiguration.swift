@@ -2,32 +2,64 @@ import Foundation
 
 /// 서버 조립에 필요한 설정 전부. 실행(`nvr`)과 테스트가 같은 모양으로 만든다.
 public struct NVRConfiguration: Sendable {
-    /// 영상 서버를 여는 IPv4 주소. `0.0.0.0`은 받지 않는다.
-    public var videoHost: String
+    /// 영상 서버를 여는 IPv4 주소를 읽는다(보통 Wi‑Fi 인터페이스의 주소). 켤 때 읽고, 그 뒤
+    /// `addressCheckInterval`마다 다시 읽어 바뀌면 영상 서버를 새 주소로 다시 연다. 주소가 없으면 던진다.
+    /// `0.0.0.0`은 받지 않는다.
+    public var videoHost: @Sendable () throws -> String
     /// 영상 서버 포트. 0이면 빈 포트를 고른다(테스트용).
     public var videoPort: UInt16
+    /// 관리자 페이지 포트(127.0.0.1에만 연다). 0이면 빈 포트를 고른다(테스트용).
+    public var adminPort: UInt16
     /// HLS 출력 폴더(`hls/`). 영상 서버는 이 폴더 안만 내준다.
     public var hlsRoot: URL
     /// 샘플 원본 폴더(`media/`).
     public var mediaDirectory: URL
     /// 채널 짝 파일(`tools/media.json`).
     public var mediaManifest: URL
+    /// 앱 모의 데이터 `devices.json`. 송출할 채널(`online: true`)과 이름을 읽는다.
+    public var devices: URL
     /// ffmpeg 실행 파일 경로.
     public var ffmpegPath: String
+    /// ffmpeg가 스스로 끝났을 때 다시 띄우는 규칙.
+    public var restartPolicy = RestartPolicy.standard
+    /// Wi‑Fi 주소를 다시 읽는 간격.
+    public var addressCheckInterval: Duration = .seconds(3)
+    /// 켠 뒤 영상 서버 주소가 바뀌면 부른다. 새 `주소:포트`, 주소가 사라져 영상 서버를 닫았으면 nil.
+    public var onVideoAddressChange: @Sendable (String?) -> Void = { _ in }
 
     public init(
-        videoHost: String,
+        videoHost: @escaping @Sendable () throws -> String,
         videoPort: UInt16,
+        adminPort: UInt16,
         hlsRoot: URL,
         mediaDirectory: URL,
         mediaManifest: URL,
+        devices: URL,
         ffmpegPath: String
     ) {
         self.videoHost = videoHost
         self.videoPort = videoPort
+        self.adminPort = adminPort
         self.hlsRoot = hlsRoot
         self.mediaDirectory = mediaDirectory
         self.mediaManifest = mediaManifest
+        self.devices = devices
         self.ffmpegPath = ffmpegPath
     }
+}
+
+/// ffmpeg가 스스로 끝나면 `delay` 뒤 다시 띄운다. 띄운 지 `quickExit`가 안 되어 끝나기를
+/// `maxQuickExits`번 잇달아 되풀이하면 다시 띄우지 않고 멈춤으로 둔다.
+public struct RestartPolicy: Sendable {
+    public var delay: Duration
+    public var quickExit: Duration
+    public var maxQuickExits: Int
+
+    public init(delay: Duration, quickExit: Duration, maxQuickExits: Int) {
+        self.delay = delay
+        self.quickExit = quickExit
+        self.maxQuickExits = maxQuickExits
+    }
+
+    public static let standard = RestartPolicy(delay: .seconds(3), quickExit: .seconds(10), maxQuickExits: 3)
 }

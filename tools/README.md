@@ -31,10 +31,11 @@ swift run nvr --interface bridge100   # Wi‑Fi 인터페이스를 직접 고를
 swift run nvr make-vod             # 지난 날 VOD 변환(한 번만)
 ```
 
-- 켜면 7채널 송출을 바로 시작한다. 끄면(Ctrl‑C) ffmpeg도 모두 멈춘다.
+- 켜면 `devices.json`에서 켜진 채널(`online: true`, 7채널)의 송출을 바로 시작한다. 끄면(Ctrl‑C) ffmpeg도 모두 멈춘다.
 - Ctrl‑C 처리가 돌지 못하고 끝나도(Xcode 정지 버튼, 크래시) ffmpeg를 남기지 않는다. 도구를 지켜보는 감시 셸이 도구가 사라지면 1초 안에 ffmpeg를 끝낸다. 그래도 남은 것은 다음에 켤 때 같은 출력 폴더에 쓰는 ffmpeg를 찾아 끝낸다. 두 ffmpeg가 같은 목록에 쓰면 목록이 꼬이기 때문이다.
 - 터미널에 영상 서버 주소, 관리자 페이지 주소, 앱 실행 명령(`fvm flutter run --dart-define=NVR_HOST=<Wi‑Fi 주소>:8080`)을 찍는다. 관리자 페이지에도 앱 실행 명령을 보여 준다.
-- 켤 때 검사해서 원인을 알려 주고 멈추는 것: ffmpeg가 없거나 drawtext 필터가 없음, 채널 짝 파일을 읽을 수 없음, 원본 파일이 없음, Wi‑Fi 인터페이스에 IPv4 주소가 없음, 포트가 쓰이고 있음.
+- 켤 때 검사해서 원인을 알려 주고 멈추는 것: ffmpeg가 없거나 drawtext 필터나 `hevc_videotoolbox` 인코더가 없음, `devices.json`이나 채널 짝 파일을 읽을 수 없음, 켜진 채널의 짝이 채널 짝 파일에 없음, 원본 파일이 없음, Wi‑Fi 인터페이스에 IPv4 주소가 없음, 포트가 쓰이고 있음.
+- **Wi‑Fi 주소가 바뀌면:** 3초마다 인터페이스의 주소를 다시 읽는다. 바뀌면 영상 서버를 새 주소의 같은 포트로 다시 열고, 터미널과 관리자 페이지에 새 주소와 앱 실행 명령을 보여 준다. 주소가 사라지면 영상 서버를 닫고 그 사실을 알린 뒤, 주소가 생기면 다시 연다. 새 주소에 열지 못하면 3초마다 다시 해 본다.
 
 테스트(Swift Testing):
 
@@ -68,27 +69,45 @@ NVR_INTEGRATION=1 swift test --filter Integration   # 느린 통합 테스트. �
 - 목록에는 최근 30분의 조각을 남긴다(2초 조각 900개, `-hls_list_size 900`, `delete_segments`). 이 30분이 앱의 오늘 타임라인이다([ADR 0004](../docs/adr/0004-오늘-타임라인은-실시간-송출의-최근-30분.md)).
 - `program_date_time`을 넣는다. 오늘 타임라인 이동과 4분할 녹화의 채널 간 시각 맞추기에 쓴다.
 - 조각은 fMP4로 만든다([ADR 0003](../docs/adr/0003-녹화는-hls-조각을-받아-이어-붙인다.md)).
-- 영상 OSD로 송출 순간의 시각(`localtime`)을 오른쪽 위에 박는다([영상 소스](../docs/구현/영상-소스.md#구성)). 앱의 패널 시각(`program_date_time` 기준)과 0.5초 안으로 맞아야 하므로, 인코더가 프레임을 오래 쥐지 않게 한다(`libx264`면 `-tune zerolatency`, [영상 소스 「실시간」](../docs/구현/영상-소스.md#실시간)).
-- **인코더:** 7채널 × 2화질을 실시간으로 인코딩한다. 첫 구현에서 `libx264`와 하드웨어 인코더 `h264_videotoolbox`의 CPU 사용률과 화질을 재고 정한다. 감당하지 못하면 `nvr-2`의 채널을 VOD 반복 재생으로 내린다([영상 소스 「실시간」](../docs/구현/영상-소스.md#실시간)).
-- **다시 켤 때:** 채널을 멈췄다 다시 켜거나 도구를 다시 켜도 목록을 이어 쓴다(`append_list`). 꺼져 있던 동안은 빈 시간이 되고, 그 자리에 `EXT-X-DISCONTINUITY`가 들어간다. 도구를 켤 때 30분이 지난 조각은 지운다.
+- 영상 OSD로 송출 순간의 시각(`localtime`)을 오른쪽 위에 박는다([영상 소스](../docs/구현/영상-소스.md#구성)). 앱의 패널 시각(`program_date_time` 기준)과 0.5초 안으로 맞아야 하므로, 인코더가 프레임을 오래 쥐지 않게 한다(`-realtime 1 -bf 0`, [영상 소스 「실시간」](../docs/구현/영상-소스.md#실시간)).
+- **인코더: 하드웨어 H.265 `hevc_videotoolbox`**(`-realtime 1 -bf 0 -profile:v main -tag:v hvc1 -g 60`, [ADR 0009](../docs/adr/0009-영상은-h265로-인코딩한다.md)). `hvc1` 태그여야 AVPlayer가 재생하고, GOP는 조각과 같은 2초다.
+- **다시 켤 때:** 채널을 멈췄다 다시 켜거나 도구를 다시 켜도 목록을 이어 쓴다(`append_list`). 꺼져 있던 동안은 빈 시간이 되고, 그 자리에 `EXT-X-DISCONTINUITY`가 들어간다. ffmpeg는 목록을 처음 쓸 때도 맨 앞에 `EXT-X-DISCONTINUITY`를 하나 넣는다.
+- **켤 때 정리:** 채널 폴더 안 마지막 조각(`.m4s`)이 30분보다 오래되었으면 그 채널 폴더를 지우고 새로 시작한다. 30분 안이면 이어 쓴다. 조각이 없는 폴더는 그대로 둔다.
+- **멈출 때:** 목록 끝 표시(`EXT-X-ENDLIST`)를 넣지 않는다(`omit_endlist`). 실시간 목록이 녹화 영상처럼 보이지 않게 한다.
+
+### 인코더 측정
+
+2026-11-18, Mac mini(M2 Pro 10코어), ffmpeg 9.0.2. 실제 샘플 7편을 송출 인자 그대로(1080 4Mbps + 480 1Mbps, OSD 포함) 7개 ffmpeg로 동시에 2분 30초가량 돌렸다. 인코더 옵션만 바꾸고, H.265는 `-tag:v hvc1`을 붙였다. CPU는 `top` 표본의 평균이다(코어 하나 = 100%). 측정 전 시스템 사용률은 약 11%였다. 하드웨어 인코더 둘은 GOP 2초(`-g 60`)로 다시 재도 결과가 같았다.
+
+| 인코더 | ffmpeg 7개 합계 CPU | 시스템 사용률 | 실시간 속도 | 1080 평균 비트레이트 |
+|---|---|---|---|---|
+| `libx264` `-preset veryfast -tune zerolatency` | 463%(4.6코어) | 74% | 따라감(160초에 조각 80개) | 3.9Mbps |
+| `h264_videotoolbox` `-realtime 1` | 90%(0.9코어) | 23~32% | 못 따라감(151초에 조각 51개, 약 0.68배. 채널마다 입력 지연 경고 약 160줄. 두 번 재도 같음) | 2.7Mbps |
+| `libx265` `-preset veryfast -tune zerolatency` | 468%(4.7코어) | 100% | 못 따라감(150초에 조각 21~26개, 약 0.3배) | 3.8Mbps |
+| `hevc_videotoolbox` `-realtime 1` | 132%(1.3코어) | 32% | 따라감(154초에 조각 78개) | 2.7Mbps |
+
+실시간보다 느리면 목록이 늦게 갱신되어 앱이 버퍼링하고 OSD 시각이 밀린다. 이 결과로 고른 인코더와 이유는 [ADR 0009](../docs/adr/0009-영상은-h265로-인코딩한다.md).
 
 ## 지난 날 VOD
 
-- 샘플 원본을 ffmpeg로 미리 변환해 `hls/vod/`에 둔다. 화질 단계·조각·OSD 규칙은 실시간과 같다. 미리 변환하므로 x264 `-preset slow`처럼 효율 좋은 설정을 쓴다.
+- 샘플 원본을 ffmpeg로 미리 변환해 `hls/vod/`에 둔다. 화질 단계·조각·OSD 규칙과 코덱(H.265, `hvc1`)은 실시간과 같다. 미리 변환하므로 하드웨어 인코더 대신 `libx265 -preset slow`처럼 효율 좋은 설정을 쓴다.
 - 구간: 채널마다 어제 14:00, 3일 전 09:00, 5일 전 22:00부터 10분. OSD 시각은 구간 시작 시각부터 박는다(날짜는 박지 않는다). 원본이 10분보다 짧으면 반복해 채운다.
 - 경로: `hls/vod/<deviceId>/ch<번호>/d<며칠 전>-<시작 시각>/master.m3u8`(예: `nvr-1/ch2/d1-1400/master.m3u8`). 앱의 `timeline.json` URL과 맞춘다.
 
 ## 관리자 페이지
 
 - **알림 보내기:** 채널을 고르고 알람 유형(모션 감지, 라인 크로스, 침입, 알람 입력) 버튼을 누르면 보낸다. 채널 목록과 알림 문구의 이름은 `devices.json`에서 읽는다. 알람 시각은 누른 순간이다. 페이로드 모양은 [기능명세 F-알람-05](../docs/spec/03-알림-알람.md). APNs 응답(성공, 실패 사유)을 바로 표시한다.
-- **실시간 송출:** 채널별 정지와 다시 시작. 앱의 연결 실패 → 재연결 시연에 쓴다.
+- **실시간 송출:** 켜진 채널마다 "장치 이름 · CH 번호 이름"(예: 본사 1층 NVR · CH2 주차장), 상태, 정지·다시 시작 버튼. 앱의 연결 실패 → 재연결 시연에 쓴다(기능명세 F-공통-04). 페이지는 5초마다 새로 고친다.
+  - 상태는 송출 중, 다시 띄우는 중, 멈춤, 멈춤(ffmpeg가 곧바로 끝나기를 되풀이함) 넷이다.
+  - 정지하면 그 채널의 ffmpeg만 끝난다. 멈춘 채널의 실시간 목록(`.m3u8`)은 영상 서버가 404로 답해 앱이 "영상을 받을 수 없음"으로 구분한다. 조각 파일은 그대로 둔다. 앱에 미치는 영향은 [영상 소스 「실시간」](../docs/구현/영상-소스.md#실시간).
+  - ffmpeg가 스스로 끝나면 3초 뒤 다시 띄운다. 띄운 지 10초 안에 끝나기를 3번 잇달아 되풀이하면 다시 띄우지 않고 멈춤으로 둔다. 관리자 페이지로 멈춘 채널은 다시 띄우지 않는다.
 - **설정:** 기기 토큰 붙여 넣기(앱이 Xcode 콘솔에 찍은 값), APNs Key ID, Team ID, 키 파일 경로. `tools/secrets/config.json`에 저장한다.
 - **앱 실행 명령:** 지금 Wi‑Fi 주소를 넣은 `fvm flutter run --dart-define=NVR_HOST=...` 명령.
 
 ## 준비물
 
 - 유료 Apple Developer Program 계정(개인 계정), APNs 키(.p8), 앱의 Push Notifications 기능
-- `ffmpeg-full`(Homebrew). 기본 `ffmpeg` 포뮬러는 freetype 없이 빌드되어 OSD에 쓰는 `drawtext` 필터가 없다. `brew install ffmpeg-full && brew unlink ffmpeg && brew link --force ffmpeg-full`로 PATH의 ffmpeg를 바꾼다. 도구는 PATH의 ffmpeg를 쓰고, PATH에 없으면 `/opt/homebrew/bin`·`/usr/local/bin`에서 찾는다
+- `ffmpeg-full`(Homebrew). 기본 `ffmpeg` 포뮬러는 freetype 없이 빌드되어 OSD에 쓰는 `drawtext` 필터가 없다. 실시간 송출의 `hevc_videotoolbox`와 VOD의 `libx265`도 `ffmpeg-full`에 들어 있다. `brew install ffmpeg-full && brew unlink ffmpeg && brew link --force ffmpeg-full`로 PATH의 ffmpeg를 바꾼다. 도구는 PATH의 ffmpeg를 쓰고, PATH에 없으면 `/opt/homebrew/bin`·`/usr/local/bin`에서 찾는다
 - 저장 공간: 실시간 7채널 × 2화질 × 30분(약 8GB) + 지난 날 VOD 7채널 × 3구간 × 10분(약 8GB)
 
 ## 보안 원칙
@@ -100,7 +119,7 @@ NVR_INTEGRATION=1 swift test --filter Integration   # 느린 통합 테스트. �
 | 외부 접근 | 포트포워딩, 공인 주소, UPnP를 쓰지 않는다. Mac mini는 회사 라우터 NAT 뒤의 사설 IPv4 주소만 갖고, 공인 IPv6 주소도 없다(2026-11-17 확인: 링크 로컬 `fe80::`만). 인터넷에서 Mac mini로 연결을 시작할 수 없다 |
 | 리스너 주소 | 모든 주소(`0.0.0.0`, `::`)로 열지 않는다. 지정한 IPv4 주소에만 열도록 코드에 고정한다. IPv6로는 열지 않는다 |
 | 영상 서버 | Wi‑Fi IPv4 주소에만 연다. HLS 출력 폴더(`hls/`)만, 읽기 전용, GET만. 경로의 `..`를 막는다. 내보내는 것은 샘플 영상뿐이다 |
-| 관리자 페이지 | 기본은 127.0.0.1에만 연다. `--remote-admin`일 때만 Wi‑Fi IPv4 주소에도 열고, Wi‑Fi 서브넷에서 온 요청만 받는다(유선망, 다른 서브넷은 거절). 토큰이 없어 같은 Wi‑Fi의 누구나 쓸 수 있으므로 필요할 때만 켠다 |
+| 관리자 페이지 | 기본은 127.0.0.1에만 연다. `--remote-admin`일 때만 Wi‑Fi IPv4 주소에도 열고, Wi‑Fi 서브넷에서 온 요청만 받는다(유선망, 다른 서브넷은 거절). 토큰이 없어 같은 Wi‑Fi의 누구나 쓸 수 있으므로 필요할 때만 켠다. `Host`가 `127.0.0.1`·`localhost`가 아닌 요청(DNS 리바인딩)과 `Origin`이 이 페이지가 아닌 POST(다른 사이트가 보낸 폼)는 거절한다 |
 | APNs 키(.p8) | 유일한 비밀 정보. 저장소 밖(`nvr-sample_fragments/`)에 두고, `*.p8`을 `.gitignore`로 막는다. 유출 시 Apple 개발자 사이트에서 폐기한다 |
 | 나가는 연결 | APNs로 나가는 HTTPS(443)뿐 |
 | 실행 | 시연할 때만 직접 켜고 끈다. 부팅 시 자동 실행(launchd)은 등록하지 않는다. 오늘 타임라인에 영상이 쌓이도록 시연 몇 분 전에 켠다 |

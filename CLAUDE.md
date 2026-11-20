@@ -82,8 +82,8 @@ Dart·Flutter 코드를 바꾼 뒤에는 실행 중인 앱에 hot reload 또는 
 - **커밋 메시지**: `<type>(<범위>): <한국어 요약>`
   - type: `feat`(기능), `fix`(버그), `docs`(문서), `style`(포매팅), `refactor`(동작 변화 없는 구조 개선), `test`(테스트), `chore`(패키지 등 기타)
   - 범위: 앱은 `iOS`, Mac mini 도구는 `tools`. 문서만 바꾸면 범위 없이 `docs: ...`
-  - `fix`는 GitHub 이슈 번호를 요약 앞에 `#번호;`로 적는다: `fix(iOS): #12; 4분할 녹화 시각 어긋남 수정`
-  - 예: `feat(tools): 채널별 라이브 HLS 송출`, `docs: ADR 0006 VOD를 Mac mini에서 내보냄`
+  - GitHub 이슈에 딸린 커밋은 type과 상관없이 요약 앞에 `#번호 - `를 적는다: `fix(tools): #4 - 정지 중 다시 시작해도 ffmpeg가 겹치지 않게 함`. `fix`는 늘 이슈 번호를 적는다. 이슈가 없는 커밋은 번호 없이 요약만 쓴다
+  - 예: `feat(tools): #3 - 채널별 라이브 HLS 송출`, `docs: ADR 0006 VOD를 Mac mini에서 내보냄`
 
 ## Agent skills
 

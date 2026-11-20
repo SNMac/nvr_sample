@@ -20,7 +20,12 @@ struct LiveStreamTests {
         #expect(args.value(after: "-i") == env.mediaDirectory.appendingPathComponent("building-entrance.mp4").path)
         #expect(["-an", "-dn", "-sn"].allSatisfy(args.contains))
         // 1080(4Mbps)·480(1Mbps)와 마스터 목록.
-        #expect(args.value(after: "-c:v") == "libx264")
+        // 하드웨어 H.265 인코더(ADR 0009). AVPlayer가 재생하도록 hvc1 태그, 키프레임 간격은 조각과 같은 2초.
+        #expect(args.value(after: "-c:v") == "hevc_videotoolbox")
+        #expect(args.value(after: "-tag:v") == "hvc1")
+        #expect(args.value(after: "-g") == "60")
+        // B 프레임이 없어야 인코더가 프레임을 쥐지 않아 OSD와 program_date_time이 맞는다.
+        #expect(args.value(after: "-bf") == "0")
         #expect(args.value(after: "-b:v:0") == "4M")
         #expect(args.value(after: "-b:v:1") == "1M")
         let streamMap = try #require(args.value(after: "-var_stream_map"))

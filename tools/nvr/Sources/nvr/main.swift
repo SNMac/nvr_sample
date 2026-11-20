@@ -7,6 +7,7 @@ import NVRKit
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let videoPort: UInt16 = 8080
+let adminPort: UInt16 = 8081
 let usage = """
     사용법: swift run nvr [--interface <이름>]
       --interface <이름>  영상 서버를 열 Wi‑Fi 인터페이스(기본 en1, 인터넷 공유 중이면 bridge100)
@@ -44,31 +45,49 @@ let dataDirectory = toolsDirectory
     .deletingLastPathComponent()
     .appendingPathComponent("nvr-sample_fragments")
 
+let repositoryDirectory = toolsDirectory.deletingLastPathComponent()
+let interface = interfaceName
+
+// 켠 뒤 Wi‑Fi 주소가 바뀌면 영상 서버가 새 주소로 다시 열리고 여기로 알려 온다.
+let announceAddress: @Sendable (String?) -> Void = { address in
+    if let address {
+        print("""
+            Wi‑Fi 주소가 바뀌어 영상 서버를 새 주소로 다시 열었습니다.
+              영상 서버: http://\(address)/
+              앱 실행: \(NVRServer.appRunCommand(videoAddress: address))
+            """)
+    } else {
+        print("Wi‑Fi 인터페이스(\(interface))에 IPv4 주소가 없어 영상 서버를 닫았습니다. 주소가 생기면 다시 엽니다.")
+    }
+}
+
 let server: NVRServer
-let host: String
 do {
-    host = try NetworkInterface.ipv4Address(of: interfaceName)
     let ffmpeg = try FFmpegLocator.locate()
-    try FFmpegLocator.requireDrawtext(ffmpegPath: ffmpeg)
-    server = try await NVRServer.start(NVRConfiguration(
-        videoHost: host,
+    var configuration = NVRConfiguration(
+        videoHost: { try NetworkInterface.ipv4Address(of: interface) },
         videoPort: videoPort,
+        adminPort: adminPort,
         hlsRoot: dataDirectory.appendingPathComponent("hls"),
         mediaDirectory: dataDirectory.appendingPathComponent("media"),
         mediaManifest: toolsDirectory.appendingPathComponent("media.json"),
-        ffmpegPath: ffmpeg))
+        devices: repositoryDirectory.appendingPathComponent("assets/mock/devices.json"),
+        ffmpegPath: ffmpeg)
+    configuration.onVideoAddressChange = announceAddress
+    server = try await NVRServer.start(configuration)
 } catch let error as NVRStartError {
     fail(error.description)
 } catch {
     fail("\(error)")
 }
 
-let base = "http://\(host):\(server.videoPort)"
+let videoAddress = "\(server.videoHost ?? "?"):\(server.videoPort)"
 print("""
     NVR 시연 도구를 켰습니다.
-      영상 서버: \(base)/
-    \(server.livePlaylistPaths.map { "  실시간: \(base)\($0)" }.joined(separator: "\n"))
-      앱 실행: fvm flutter run --dart-define=NVR_HOST=\(host):\(server.videoPort)
+      영상 서버: http://\(videoAddress)/
+      송출: \(server.livePlaylistPaths.count)채널
+      관리자 페이지: http://\(NVRServer.adminHost):\(server.adminPort)/ (이 Mac에서만)
+      앱 실행: \(NVRServer.appRunCommand(videoAddress: videoAddress))
     끄려면 Ctrl‑C
     """)
 
