@@ -5,7 +5,7 @@ import Synchronization
 /// 알림 발송기. 관리자 페이지에서 입력한 알림 설정을 보관·저장하고, APNs 개발 환경(sandbox)으로 알림을 보낸다.
 final class NotificationSender: Sendable {
     /// 앱 번들 ID(`ios/Runner.xcodeproj`의 Runner 타깃). APNs 요청의 `apns-topic`.
-    static let topic = "kr.co.truen.seosdh.nvrsample.nvrSample"
+    static let topic = "com.snmac.nvrsample"
     /// APNs 개발 환경 호스트.
     static let host = "api.sandbox.push.apple.com"
     /// 응답을 기다리는 시간.

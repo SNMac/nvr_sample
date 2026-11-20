@@ -56,7 +56,7 @@ struct NotificationTests {
         let sent = try #require(requests.first)
         #expect(sent.request.httpMethod == "POST")
         #expect(sent.request.url?.absoluteString == "https://api.sandbox.push.apple.com/3/device/\(token)")
-        #expect(sent.header("apns-topic") == "kr.co.truen.seosdh.nvrsample.nvrSample")
+        #expect(sent.header("apns-topic") == "com.snmac.nvrsample")
         #expect(sent.header("apns-push-type") == "alert")
         #expect(sent.header("content-type") == "application/json")
 

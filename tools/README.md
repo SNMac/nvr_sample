@@ -19,7 +19,7 @@ Swift로 만든 SwiftPM 실행 패키지 하나다(`tools/nvr/`, [ADR 0007](../d
 | 영상 서버, 관리자 페이지 | Network.framework `NWListener` 위에 GET·POST만 처리하는 최소 HTTP |
 | ffmpeg 프로세스 관리 | `Foundation.Process` |
 | JWT 서명 | CryptoKit `P256.Signing.PrivateKey(pemRepresentation:)`. 서명의 `rawRepresentation`이 JWT의 ES256 형식이다. 헤더는 `alg`·`kid`(Key ID), 클레임은 `iss`(Team ID)·`iat`. 만든 토큰은 40분 동안 다시 쓴다(Apple 규칙: 20분보다 자주 바꾸지 않고, 60분 안에는 바꾼다). 설정을 저장하거나 APNs가 토큰이 만료·무효라고(403 `ExpiredProviderToken`·`InvalidProviderToken`) 답하면 다음 보내기에 새로 만든다 |
-| APNs 요청 | `URLSession`(HTTP/2). 개발 환경 `api.sandbox.push.apple.com`에 `POST /3/device/<기기 토큰>`. 헤더는 `authorization: bearer <JWT>`, `apns-topic`(앱 번들 ID `kr.co.truen.seosdh.nvrsample.nvrSample`, 도구 상수), `apns-push-type: alert`. 응답이 올 때까지(최대 10초) 기다려 관리자 페이지에 보여 준다 |
+| APNs 요청 | `URLSession`(HTTP/2). 개발 환경 `api.sandbox.push.apple.com`에 `POST /3/device/<기기 토큰>`. 헤더는 `authorization: bearer <JWT>`, `apns-topic`(앱 번들 ID `com.snmac.nvrsample`, 도구 상수), `apns-push-type: alert`. 응답이 올 때까지(최대 10초) 기다려 관리자 페이지에 보여 준다 |
 
 실행:
 
