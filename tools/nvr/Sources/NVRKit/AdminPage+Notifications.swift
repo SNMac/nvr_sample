@@ -65,7 +65,7 @@ extension AdminPage {
         let buttons = AlarmType.allCases.map {
             "<button name=\"type\" value=\"\($0.rawValue)\">\($0.name)</button>"
         }.joined(separator: "\n")
-        return Self.document(title: "알림 보내기", body: """
+        return Self.subpage(title: "알림 보내기", """
             <form method="post" action="/notifications">
             <p><label>채널<br><select name="channel">
             \(options)
@@ -90,18 +90,18 @@ extension AdminPage {
 
     private func settingsPage() -> String {
         let settings = sender.settings
-        let fields = [
-            ("deviceToken", "기기 토큰", settings.deviceToken, "앱이 Xcode 콘솔에 찍은 <code>APNs 기기 토큰:</code> 값"),
-            ("keyId", "Key ID", settings.keyId, nil),
-            ("teamId", "Team ID", settings.teamId, nil),
-            ("keyPath", "키 파일 경로", settings.keyPath, "저장소 밖 <code>nvr-sample_fragments/AuthKey_&lt;Key ID&gt;.p8</code>"),
-        ].map { name, label, value, hint in
-            let hintLine = hint.map { "<br><small>\($0)</small>" } ?? ""
+        let hints = [
+            "deviceToken": "앱이 Xcode 콘솔에 찍은 <code>APNs 기기 토큰:</code> 값",
+            "keyPath": "저장소 밖 <code>nvr-sample_fragments/AuthKey_&lt;Key ID&gt;.p8</code>",
+        ]
+        let fields = NotificationSettings.fields.map { field in
+            let hintLine = hints[field.key].map { "<br><small>\($0)</small>" } ?? ""
+            let value = Self.escape(settings[keyPath: field.value])
             return """
-                <p><label>\(label)<br><input name="\(name)" value="\(Self.escape(value))"></label>\(hintLine)</p>
+                <p><label>\(field.label)<br><input name="\(field.key)" value="\(value)"></label>\(hintLine)</p>
                 """
         }.joined(separator: "\n")
-        return Self.document(title: "설정", body: """
+        return Self.subpage(title: "설정", """
             <form method="post" action="/settings">
             \(fields)
             <p><button>저장</button></p>
@@ -110,37 +110,12 @@ extension AdminPage {
             """)
     }
 
-    private static func html(_ document: String) -> HTTPResponse {
-        HTTPResponse(
-            status: 200,
-            headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
-            body: Data(document.utf8))
-    }
-
-    private static func document(title: String, body: String) -> String {
+    /// 하위 화면의 `<body>` 안: 관리자 페이지로 돌아가는 링크와 제목.
+    private static func subpage(title: String, _ body: String) -> String {
         """
-        <!doctype html>
-        <html lang="ko">
-        <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>NVR 시연 도구</title>
-        <style>
-        body { font-family: -apple-system, sans-serif; margin: 24px; max-width: 720px; color: #1d1d1f; }
-        h1 { font-size: 22px; }
-        .on { color: #248a3d; } .off { color: #c9342c; }
-        code { background: #f2f2f7; padding: 2px 4px; border-radius: 4px; }
-        input { width: 100%; box-sizing: border-box; font-size: 14px; padding: 6px; }
-        select, button { font-size: 14px; padding: 4px 12px; }
-        small { color: #6e6e73; }
-        </style>
-        </head>
-        <body>
         <p><a href="/">관리자 페이지</a></p>
         <h1>\(title)</h1>
         \(body)
-        </body>
-        </html>
         """
     }
 }
