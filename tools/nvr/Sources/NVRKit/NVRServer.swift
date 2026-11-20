@@ -56,7 +56,8 @@ public final class NVRServer: Sendable {
             throw NVRStartError.ffmpegNotFound(path: configuration.ffmpegPath)
         }
         try FFmpegLocator.requireDrawtext(ffmpegPath: configuration.ffmpegPath)
-        try FFmpegLocator.requireEncoder(ffmpegPath: configuration.ffmpegPath)
+        try FFmpegLocator.requireEncoder(
+            LiveStreamArguments.encoder, for: "실시간 송출", ffmpegPath: configuration.ffmpegPath)
         let catalog = try DeviceCatalog.load(from: configuration.devices)
         let manifest = try MediaManifest.load(from: configuration.mediaManifest)
         let channels = try catalog.liveChannels(
