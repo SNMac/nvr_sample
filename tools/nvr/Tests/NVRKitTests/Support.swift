@@ -258,8 +258,10 @@ struct RawResponse {
 }
 
 enum RawHTTP {
-    static func send(_ request: String, port: UInt16, host: String = "127.0.0.1") throws -> RawResponse {
-        let fd = try connect(port: port, host: host)
+    static func send(
+        _ request: String, port: UInt16, host: String = "127.0.0.1", from source: String? = nil
+    ) throws -> RawResponse {
+        let fd = try connect(port: port, host: host, from: source)
         defer { close(fd) }
         let bytes = Array(request.utf8)
         _ = bytes.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
@@ -278,10 +280,26 @@ enum RawHTTP {
     }
 
     /// 연결만 열고 아무것도 보내지 않는 소켓. 닫는 것은 호출한 쪽이 한다.
-    static func connect(port: UInt16, host: String = "127.0.0.1") throws -> Int32 {
+    /// `source`를 주면 이 Mac의 그 주소에서 연결한다(서버가 보는 원격 주소가 그 주소가 된다).
+    static func connect(port: UInt16, host: String = "127.0.0.1", from source: String? = nil) throws -> Int32 {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         var timeout = timeval(tv_sec: 5, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+        if let source {
+            var local = sockaddr_in()
+            local.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            local.sin_family = sa_family_t(AF_INET)
+            inet_pton(AF_INET, source, &local.sin_addr)
+            let bound = withUnsafePointer(to: &local) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+            guard bound == 0 else {
+                close(fd)
+                throw POSIXError(.EADDRNOTAVAIL)
+            }
+        }
         var addr = sockaddr_in()
         addr.sin_family = sa_family_t(AF_INET)
         addr.sin_port = port.bigEndian
