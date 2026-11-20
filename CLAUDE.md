@@ -77,7 +77,7 @@ Dart·Flutter 코드를 바꾼 뒤에는 실행 중인 앱에 hot reload 또는 
 - **develop에 바로 넣기**: 사용자가 develop에 바로 넣으라고 하면 작업 브랜치와 PR 없이 `develop`에 바로 커밋한다. 이미 만든 작업 브랜치에 커밋이 없으면 지운다. 커밋 메시지 규칙은 같다. 이슈를 닫는 작업이면 커밋 메시지 본문에 `Closes #번호`를 쓴다. push는 따로 요청할 때만 한다.
 - **티켓과 PR**: 티켓(GitHub 이슈) 하나에 작업 브랜치 하나, PR 하나가 기본이다. PR 본문에 `Closes #번호`를 써서 병합하면 이슈가 닫히게 한다.
   - PR 하나가 여러 티켓을 닫아도 된다. 묶는 티켓은 차단 관계로 이어져 있거나 같은 부분을 고치는 작은 티켓이어야 한다. PR 본문에 티켓마다 `Closes #번호`를 쓰고, 각 티켓의 완료 기준을 체크한다.
-  - 한 스펙의 `ready-for-agent` 티켓을 `/mattpocock-skills:implement-spec`으로 한꺼번에 구현할 때는 차단 관계가 없는 티켓도 PR 하나로 묶는다. 작업 브랜치 하나(`feature/#{스펙 이슈 번호}_{기능명}_snmac`)를 그 스킬의 integration branch로 쓰고, 구현 서브에이전트의 worktree 브랜치는 PR 없이 여기에 로컬로 병합한다. 다음에 시작할 티켓은 integration branch에 병합된 티켓으로 정한다(GitHub의 차단 수는 PR을 병합해야 줄어든다). 끝의 리뷰는 `/mattpocock-skills:code-review` 한 번이다.
+  - 한 스펙의 `ready-for-agent` 티켓을 `/mattpocock-skills:implement-spec`으로 한꺼번에 구현할 때는 차단 관계가 없는 티켓도 PR 하나로 묶는다. 작업 브랜치 하나(`feature/#{스펙 이슈 번호}_{기능명}_snmac`)를 그 스킬의 integration branch로 쓰고, 구현 서브에이전트의 worktree 브랜치는 PR 없이 여기에 로컬로 병합한다. 구현 서브에이전트는 보고하기 전에 자기 브랜치를 integration branch 끝으로 rebase하고(스킬의 "integration branch 끝을 merge" 단계를 이것으로 바꾼다), integration branch에는 `--no-ff`로 병합한다. 그래야 티켓마다 병합 거품 하나가 차례로 쌓인다. 다음에 시작할 티켓은 integration branch에 병합된 티켓으로 정한다(GitHub의 차단 수는 PR을 병합해야 줄어든다). 끝의 리뷰는 `/mattpocock-skills:code-review` 한 번이다.
   - 사람 티켓(`ready-for-human`)은 저장소에 남길 것이 없으면 PR 없이 이슈만 닫는다. 결과가 저장소에 들어가야 하면 그 결과를 쓰는 티켓의 PR에 함께 넣는다.
   - 이슈·PR 본문과 댓글은 내용으로 끝낸다. 도구가 덧붙이는 생성 표시 줄(`🤖 Generated with Claude Code`)은 넣지 않는다.
 - **커밋 메시지**: `<type>(<범위>): <한국어 요약>`
