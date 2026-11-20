@@ -6,11 +6,12 @@ import Testing
 
 @Suite("관리자 페이지 원격 모드")
 struct RemoteAdminTests {
-    @Test("허용 서브넷에 127.0.0.1이 없으면 이 Mac에서 온 관리자 페이지 요청도 거절한다")
+    @Test("허용 서브넷에 127.0.0.1이 없으면 이 Mac에서 온 관리자 페이지 요청도 거절한다", .enabled(if: realAddress != nil))
     func rejectsOutsideAllowedSubnets() async throws {
+        let real = try #require(Self.realAddress)
         let env = try TestEnvironment()
         var configuration = env.configuration()
-        configuration.adminAllowedSubnets = { [IPv4Subnet("10.0.0.0/8")!] }
+        configuration.remoteAdmin = RemoteAdminMode(host: { real }, allowedSubnets: { [IPv4Subnet("10.0.0.0/8")!] })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -71,8 +72,8 @@ struct RemoteAdminTests {
         let real = try #require(Self.realAddress)
         let env = try TestEnvironment()
         var configuration = env.configuration()
-        configuration.remoteAdminHost = { real }
-        configuration.adminAllowedSubnets = { [.loopback, IPv4Subnet("\(real)/32")!] }
+        configuration.remoteAdmin = RemoteAdminMode(
+            host: { real }, allowedSubnets: { [.loopback, IPv4Subnet("\(real)/32")!] })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -95,7 +96,7 @@ struct RemoteAdminTests {
         let real = try #require(Self.realAddress)
         let env = try TestEnvironment()
         var configuration = env.configuration()
-        configuration.remoteAdminHost = { real }
+        configuration.remoteAdmin = RemoteAdminMode(host: { real }, allowedSubnets: { [.loopback] })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -130,9 +131,10 @@ struct RemoteAdminTests {
         let remote = AddressBox(real)
         let events = Mutex<[String?]>([])
         var configuration = env.configuration()
-        configuration.remoteAdminHost = { try remote.get() }
-        configuration.adminAllowedSubnets = { [.loopback, IPv4Subnet("\(real)/32")!] }
-        configuration.onRemoteAdminAddressChange = { address in events.withLock { $0.append(address) } }
+        configuration.remoteAdmin = RemoteAdminMode(
+            host: { try remote.get() },
+            allowedSubnets: { [.loopback, IPv4Subnet("\(real)/32")!] },
+            onAddressChange: { address in events.withLock { $0.append(address) } })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -161,12 +163,13 @@ struct RemoteAdminTests {
         let remote = AddressBox(first)
         let events = Mutex<[String?]>([])
         var configuration = env.configuration()
-        configuration.remoteAdminHost = { try remote.get() }
-        // 실행에서처럼 허용 서브넷을 요청마다 지금 주소에서 읽는다(여기서는 그 주소 하나).
-        configuration.adminAllowedSubnets = {
-            [.loopback] + [(try? remote.get()).flatMap { IPv4Subnet("\($0)/32") }].compactMap { $0 }
-        }
-        configuration.onRemoteAdminAddressChange = { address in events.withLock { $0.append(address) } }
+        configuration.remoteAdmin = RemoteAdminMode(
+            host: { try remote.get() },
+            // 실행에서처럼 허용 서브넷을 요청마다 지금 주소에서 읽는다(여기서는 그 주소 하나).
+            allowedSubnets: {
+                [.loopback] + [(try? remote.get()).flatMap { IPv4Subnet("\($0)/32") }].compactMap { $0 }
+            },
+            onAddressChange: { address in events.withLock { $0.append(address) } })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort

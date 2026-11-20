@@ -111,12 +111,7 @@ do {
         devices: repositoryDirectory.appendingPathComponent("assets/mock/devices.json"),
         ffmpegPath: ffmpeg)
     if remoteAdmin {
-        // 허용 서브넷은 요청마다 인터페이스에서 읽어 주소가 바뀌어도 따라간다.
-        configuration.remoteAdminHost = { try NetworkInterface.ipv4Address(of: interface) }
-        configuration.adminAllowedSubnets = {
-            [.loopback] + [try? NetworkInterface.ipv4Subnet(of: interface)].compactMap { $0 }
-        }
-        configuration.onRemoteAdminAddressChange = announceRemoteAdmin
+        configuration.remoteAdmin = .interface(interface, onAddressChange: announceRemoteAdmin)
     }
     configuration.onVideoAddressChange = announceAddress
     configuration.notificationSettingsFile = toolsDirectory.appendingPathComponent("secrets/config.json")
