@@ -73,9 +73,8 @@ public final class NVRServer: Sendable {
             interval: configuration.addressCheckInterval, onChange: configuration.onVideoAddressChange)
         let videoPort = try await video.open(port: configuration.videoPort)
 
-        let access = AdminAccess(subnets: configuration.adminAllowedSubnets, remoteHost: configuration.remoteAdminHost)
         let page = AdminPage(
-            access: access,
+            access: AdminAccess(remote: configuration.remoteAdmin),
             channels: channels,
             streamer: streamer,
             video: video,
@@ -90,10 +89,10 @@ public final class NVRServer: Sendable {
             throw error
         }
         // 원격 모드: 127.0.0.1에서 실제로 잡은 포트를 Wi‑Fi 주소에도 연다. 주소가 바뀌면 영상 서버처럼 따라간다.
-        let remoteAdmin = configuration.remoteAdminHost.map {
+        let remoteAdmin = configuration.remoteAdmin.map {
             VideoEndpoint(
-                readHost: $0, handler: page.handle, interval: configuration.addressCheckInterval,
-                onChange: configuration.onRemoteAdminAddressChange, name: "원격 관리자 페이지")
+                readHost: $0.host, handler: page.handle, interval: configuration.addressCheckInterval,
+                onChange: $0.onAddressChange, name: "원격 관리자 페이지")
         }
         do {
             _ = try await remoteAdmin?.open(port: adminPort)
