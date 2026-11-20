@@ -235,10 +235,18 @@ enum LiveStreamArguments {
             "fontsize=48", "fontcolor=white",
             "box=1", "boxcolor=black@0.5", "boxborderw=8",
         ].joined(separator: ":")
-        let filter = "[0:v]drawtext=\(clock),split=2[v1080][v480in];[v480in]scale=854:480[v480]"
+        // OSD를 박은 장면을 셋으로 나눠 1080, 480, 정지 이미지로 보낸다.
+        // 정지 이미지는 켜자마자 한 장, 그 뒤 1분마다 한 장이다. round=up이 아니면 첫 장이 30초 뒤에야 나온다.
+        let filter = [
+            "[0:v]drawtext=\(clock),split=3[v1080][v480in][vstill]",
+            "[v480in]scale=854:480[v480]",
+            "[vstill]fps=fps=1/60:round=up,scale=640:360[still]",
+        ].joined(separator: ";")
 
         return [
-            "-hide_banner", "-nostdin", "-loglevel", "warning",
+            // 다시 켤 때 채널 폴더에 still.jpg가 이미 있다. 덮어쓰기(-y)를 허락하지 않으면 ffmpeg는
+            // 물을 수 없어(-nostdin) 곧바로 끝난다.
+            "-hide_banner", "-nostdin", "-y", "-loglevel", "warning",
             // 샘플을 실시간 속도로 끝없이 반복한다. 음성·데이터·자막 스트림은 버린다.
             "-re", "-stream_loop", "-1", "-i", source.path,
             "-an", "-dn", "-sn",
@@ -265,6 +273,12 @@ enum LiveStreamArguments {
             "-master_pl_name", "master.m3u8",
             "-var_stream_map", "v:0,name:1080 v:1,name:480",
             "\(out)/%v/index.m3u8",
+            // 정지 이미지. 앞의 HLS 출력 옵션이 섞이지 않도록 HLS 출력 뒤에 둔다.
+            // mjpeg 인코더의 프레임 스레딩은 이미지를 쥐고 있다가 끌 때에야 내놓으므로 스레드를 하나로 둔다.
+            // 한 파일을 덮어쓰되, 앱이 반쯤 쓴 파일을 받지 않게 임시 파일에 쓴 뒤 이름을 바꾼다.
+            "-map", "[still]", "-c:v", "mjpeg", "-q:v", "3", "-threads", "1",
+            "-f", "image2", "-update", "1", "-atomic_writing", "1",
+            "\(out)/still.jpg",
         ]
     }
 }
