@@ -76,7 +76,7 @@ public enum VODConverter {
         // 화질 폴더는 ffmpeg가 만들지 않으므로 미리 만든다.
         let fm = FileManager.default
         if fm.fileExists(atPath: job.output.path) { try fm.removeItem(at: job.output) }
-        for variant in LiveStreamArguments.variantNames {
+        for variant in HLSLadder.variantNames {
             try fm.createDirectory(at: job.output.appendingPathComponent(variant), withIntermediateDirectories: true)
         }
 
@@ -94,7 +94,7 @@ public enum VODConverter {
     }
 }
 
-/// 지난 날 VOD ffmpeg 인자. 화질 단계·조각·키프레임·코덱은 실시간(`LiveStreamArguments`)과 같다.
+/// 지난 날 VOD ffmpeg 인자. 화질 단계·키프레임·HLS 출력은 실시간과 같다(`HLSLadder`).
 enum VODArguments {
     static let encoder = "libx265"
     /// 미리 변환하므로 실시간보다 느려도 같은 비트레이트에서 화질이 나은 프리셋을 쓴다(ADR 0009).
@@ -102,17 +102,8 @@ enum VODArguments {
 
     /// - Parameter clockOffset: OSD 시각의 시작(자정부터 초). 영상 시각 0초가 이 시각이 된다.
     static func make(source: URL, outputDirectory: URL, clockOffset: Int, duration: Duration, preset: String) -> [String] {
-        let out = outputDirectory.path
-        // 오른쪽 위에 구간 시작 시각부터 흐르는 시각(시:분:초). 날짜는 시연일에 따라 달라지므로 박지 않는다.
-        // 글꼴·위치·크기·바탕은 실시간 OSD와 같다.
-        let clock = [
-            "fontfile=/System/Library/Fonts/Menlo.ttc",
-            "text='%{pts\\:gmtime\\:\(clockOffset)\\:%T}'",
-            "x=w-tw-32", "y=32",
-            "fontsize=48", "fontcolor=white",
-            "box=1", "boxcolor=black@0.5", "boxborderw=8",
-        ].joined(separator: ":")
-        let filter = "[0:v]drawtext=\(clock),split=2[v1080][v480in];[v480in]scale=854:480[v480]"
+        // 구간 시작 시각부터 흐르는 시각(시:분:초). 날짜는 시연일에 따라 달라지므로 박지 않는다.
+        let filter = HLSLadder.filter(clock: "%{pts\\:gmtime\\:\(clockOffset)\\:%T}")
 
         return [
             "-hide_banner", "-nostdin", "-loglevel", "warning", "-y",
@@ -121,25 +112,18 @@ enum VODArguments {
             "-an", "-dn", "-sn",
             "-t", String(format: "%g", duration.timeInterval),
             "-filter_complex", filter,
-            "-map", "[v1080]", "-map", "[v480]",
+        ] + HLSLadder.mapArguments + [
             // AVPlayer는 hvc1 태그의 HEVC만 재생한다.
             "-c:v", encoder, "-preset", preset, "-profile:v", "main", "-tag:v", "hvc1", "-pix_fmt", "yuv420p",
             // 2초마다 IDR. 장면 전환 키프레임과 열린 GOP를 막아 조각마다 따로 재생·이어 붙이기가 되게 한다.
             "-x265-params", "keyint=60:min-keyint=60:scenecut=0:open-gop=0:log-level=error", "-forced-idr", "1",
-            "-b:v:0", "4M", "-maxrate:v:0", "4M", "-bufsize:v:0", "8M",
-            "-b:v:1", "1M", "-maxrate:v:1", "1M", "-bufsize:v:1", "2M",
-            "-force_key_frames", "expr:gte(t,n_forced*2)", "-g", "60",
-            "-f", "hls",
-            "-hls_time", "2",
-            "-hls_segment_type", "fmp4",
-            // 끝이 있는 목록(EXT-X-PLAYLIST-TYPE:VOD, EXT-X-ENDLIST)에 조각을 모두 남긴다.
-            "-hls_playlist_type", "vod",
-            "-hls_list_size", "0",
-            "-hls_flags", "independent_segments",
-            "-hls_segment_filename", "\(out)/%v/seg_%d.m4s",
-            "-master_pl_name", "master.m3u8",
-            "-var_stream_map", "v:0,name:1080 v:1,name:480",
-            "\(out)/%v/index.m3u8",
-        ]
+        ] + HLSLadder.rateArguments
+            + HLSLadder.keyframeArguments
+            + HLSLadder.hlsArguments + [
+                // 끝이 있는 목록(EXT-X-PLAYLIST-TYPE:VOD, EXT-X-ENDLIST)에 조각을 모두 남긴다.
+                "-hls_playlist_type", "vod",
+                "-hls_list_size", "0",
+                "-hls_flags", "independent_segments",
+            ] + HLSLadder.outputArguments(outputDirectory)
     }
 }
