@@ -29,7 +29,7 @@ final class NotificationSender: Sendable {
         case keyInvalid(path: String)
     }
 
-    private let settingsFile: URL?
+    private let settingsFile: URL
     private let session: URLSession
     private let state: Mutex<State>
 
@@ -37,15 +37,16 @@ final class NotificationSender: Sendable {
         var settings: NotificationSettings
         /// 만들어 둔 provider token. 설정을 저장하면 버린다.
         var token: ProviderToken?
+        /// 이 도구가 만든 알람 `id`(스펙 모양)마다 만든 횟수.
+        var issuedIds: [String: Int] = [:]
     }
 
     /// 설정 파일이 있으면 읽는다. 없거나 읽을 수 없으면 빈 설정으로 시작한다.
-    init(settingsFile: URL?, session configuration: URLSessionConfiguration) {
+    init(settingsFile: URL, session configuration: URLSessionConfiguration) {
         self.settingsFile = settingsFile
         // 세션 하나를 계속 쓴다. APNs 연결(HTTP/2)을 다시 쓰고, provider token 규칙도 연결 단위다.
         session = URLSession(configuration: configuration)
-        let saved = settingsFile
-            .flatMap { try? Data(contentsOf: $0) }
+        let saved = (try? Data(contentsOf: settingsFile))
             .flatMap { try? JSONDecoder().decode(NotificationSettings.self, from: $0) }
         state = Mutex(State(settings: saved ?? NotificationSettings()))
     }
@@ -55,17 +56,18 @@ final class NotificationSender: Sendable {
     /// 설정을 바꾸고 설정 파일에 저장한다. 폴더가 없으면 만든다. 파일은 이 사용자만 읽는다(0600).
     /// 만들어 둔 provider token은 버린다(같은 경로의 키 파일을 바꿨을 수도 있다).
     func save(_ settings: NotificationSettings) throws {
-        if let settingsFile {
-            let fm = FileManager.default
-            try fm.createDirectory(
-                at: settingsFile.deletingLastPathComponent(), withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700])
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            try encoder.encode(settings).write(to: settingsFile, options: .atomic)
-            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: settingsFile.path)
+        let fm = FileManager.default
+        try fm.createDirectory(
+            at: settingsFile.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        try encoder.encode(settings).write(to: settingsFile, options: .atomic)
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: settingsFile.path)
+        state.withLock {
+            $0.settings = settings
+            $0.token = nil
         }
-        state.withLock { $0 = State(settings: settings, token: nil) }
     }
 
     /// 채널의 알람 알림(기능명세 F-알람-05)을 보내고 APNs의 응답을 기다린다. `date`는 버튼을 누른 순간이다.
@@ -90,7 +92,8 @@ final class NotificationSender: Sendable {
         request.setValue(Self.topic, forHTTPHeaderField: "apns-topic")
         request.setValue("alert", forHTTPHeaderField: "apns-push-type")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.httpBody = AlarmPayload.make(type, on: channel, at: date)
+        let id = uniqueId(AlarmPayload.id(on: channel, at: date))
+        request.httpBody = AlarmPayload.make(type, on: channel, at: date, id: id)
 
         let outcome = perform(request)
         if case .rejected(403, let reason) = outcome,
@@ -99,6 +102,16 @@ final class NotificationSender: Sendable {
             state.withLock { if $0.token?.value == token.value { $0.token = nil } }
         }
         return outcome
+    }
+
+    /// 스펙 모양의 `id`는 초 단위라 같은 채널에서 1초 안에 두 번 보내면 겹친다. 앱은 같은 `id`의 알람을 넣지 않으므로
+    /// (F-알람-06) 이 도구가 이미 만든 `id`와 겹치면 뒤에 `-2`, `-3`…을 붙인다.
+    private func uniqueId(_ id: String) -> String {
+        state.withLock { state in
+            let count = state.issuedIds[id, default: 0] + 1
+            state.issuedIds[id] = count
+            return count == 1 ? id : "\(id)-\(count)"
+        }
     }
 
     /// 만들어 둔 토큰이 이 설정으로 만든 것이고 아직 쓸 수 있으면 그대로 쓴다. 아니면 키 파일을 읽어 새로 만든다.
@@ -160,16 +173,14 @@ struct ProviderToken: Sendable {
         case invalid
     }
 
-    let keyId: String
-    let teamId: String
-    let keyPath: String
+    /// 이 토큰을 만든 설정. 설정이 같을 때만 다시 쓴다.
+    let settings: NotificationSettings
     let issuedAt: Date
     /// `authorization: bearer` 뒤에 붙는 JWT.
     let value: String
 
     func isUsable(for settings: NotificationSettings, at now: Date) -> Bool {
-        keyId == settings.keyId && teamId == settings.teamId && keyPath == settings.keyPath
-            && now.timeIntervalSince(issuedAt) < Self.lifetime
+        self.settings == settings && now.timeIntervalSince(issuedAt) < Self.lifetime
     }
 
     static func make(for settings: NotificationSettings, issuedAt: Date) throws(Failure) -> ProviderToken {
@@ -194,8 +205,7 @@ struct ProviderToken: Sendable {
         guard let signature = try? key.signature(for: Data(signingInput.utf8)) else { throw .invalid }
         // JWT의 ES256 서명은 DER이 아니라 r‖s 64바이트다.
         return ProviderToken(
-            keyId: settings.keyId, teamId: settings.teamId, keyPath: settings.keyPath, issuedAt: issuedAt,
-            value: "\(signingInput).\(base64URL(signature.rawRepresentation))")
+            settings: settings, issuedAt: issuedAt, value: "\(signingInput).\(base64URL(signature.rawRepresentation))")
     }
 
     private static func base64URL(_ data: Data) -> String {
@@ -231,15 +241,20 @@ private enum AlarmPayload {
         let alarm: Alarm
     }
 
-    /// `date`(누른 순간) 하나로 `at`, `id`, 본문의 시·분을 모두 만든다. 시간대는 이 Mac의 시간대다.
-    static func make(_ type: AlarmType, on channel: LiveChannel, at date: Date) -> Data {
-        let at = ISO8601DateFormatter()
-        at.formatOptions = [.withInternetDateTime]
-        at.timeZone = .current
+    /// `date`(누른 순간)의 스펙 모양 `id`. 예: `p-20261116-143110-nvr-1-2`. 시간대는 이 Mac의 시간대다.
+    static func id(on channel: LiveChannel, at date: Date) -> String {
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.timeZone = .current
         stamp.dateFormat = "yyyyMMdd-HHmmss"
+        return "p-\(stamp.string(from: date))-\(channel.deviceId)-\(channel.number)"
+    }
+
+    /// `date`(누른 순간) 하나로 `at`과 본문의 시·분을 만든다. 시간대는 이 Mac의 시간대다.
+    static func make(_ type: AlarmType, on channel: LiveChannel, at date: Date, id: String) -> Data {
+        let at = ISO8601DateFormatter()
+        at.formatOptions = [.withInternetDateTime]
+        at.timeZone = .current
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let time = calendar.dateComponents([.hour, .minute], from: date)
@@ -252,7 +267,7 @@ private enum AlarmPayload {
                         + "\(time.hour ?? 0)시 \(time.minute ?? 0)분에 감지됨"),
                 sound: "default"),
             alarm: .init(
-                id: "p-\(stamp.string(from: date))-\(channel.deviceId)-\(channel.number)",
+                id: id,
                 deviceId: channel.deviceId,
                 channel: channel.number,
                 type: type.rawValue,

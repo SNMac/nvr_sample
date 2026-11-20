@@ -123,7 +123,7 @@ final class LiveStreamer: Sendable {
     private func launch(_ path: String, in state: inout State) throws {
         guard let channel = state.slots[path]?.channel else { return }
         let outputDirectory = liveRoot.appendingPathComponent(path)
-        for variant in LiveStreamArguments.variantNames {
+        for variant in HLSLadder.variantNames {
             try FileManager.default.createDirectory(
                 at: outputDirectory.appendingPathComponent(variant), withIntermediateDirectories: true)
         }
@@ -220,28 +220,17 @@ extension Duration {
     }
 }
 
-/// 실시간 송출 ffmpeg 인자. 규칙은 `tools/README.md` 「실시간 송출」.
+/// 실시간 송출 ffmpeg 인자. 규칙은 `tools/README.md` 「실시간 송출」. 화질 단계·키프레임·HLS 출력은 `HLSLadder`.
 enum LiveStreamArguments {
-    static let variantNames = ["1080", "480"]
     static let encoder = "hevc_videotoolbox"
 
     static func make(source: URL, outputDirectory: URL) -> [String] {
         let out = outputDirectory.path
-        // 오른쪽 위에 송출 순간의 시각(시:분:초). 왼쪽 위는 앱이 채널 이름을 얹으므로 비운다.
-        let clock = [
-            "fontfile=/System/Library/Fonts/Menlo.ttc",
-            "text='%{localtime\\:%T}'",
-            "x=w-tw-32", "y=32",
-            "fontsize=48", "fontcolor=white",
-            "box=1", "boxcolor=black@0.5", "boxborderw=8",
-        ].joined(separator: ":")
-        // OSD를 박은 장면을 셋으로 나눠 1080, 480, 정지 이미지로 보낸다.
+        // OSD(송출 순간의 시각)를 박은 장면을 셋으로 나눠 1080, 480, 정지 이미지로 보낸다.
         // 정지 이미지는 켜자마자 한 장, 그 뒤 1분마다 한 장이다. round=up이 아니면 첫 장이 30초 뒤에야 나온다.
-        let filter = [
-            "[0:v]drawtext=\(clock),split=3[v1080][v480in][vstill]",
-            "[v480in]scale=854:480[v480]",
-            "[vstill]fps=fps=1/60:round=up,scale=640:360[still]",
-        ].joined(separator: ";")
+        let filter = HLSLadder.filter(
+            clock: "%{localtime\\:%T}",
+            branches: [("vstill", "fps=fps=1/60:round=up,scale=640:360[still]")])
 
         return [
             // 다시 켤 때 채널 폴더에 still.jpg가 이미 있다. 덮어쓰기(-y)를 허락하지 않으면 ffmpeg는
@@ -251,34 +240,27 @@ enum LiveStreamArguments {
             "-re", "-stream_loop", "-1", "-i", source.path,
             "-an", "-dn", "-sn",
             "-filter_complex", filter,
-            "-map", "[v1080]", "-map", "[v480]",
+        ] + HLSLadder.mapArguments + [
             // 하드웨어 H.265 인코더(ADR 0009). 7채널 × 2화질을 실시간으로 감당하는 것은 이것뿐이다.
             // 실시간 모드와 B 프레임 없음으로 인코더가 프레임을 오래 쥐지 않게 해 OSD와 program_date_time의
             // 차이를 줄인다. AVPlayer는 hvc1 태그의 HEVC만 재생한다.
             "-c:v", encoder, "-realtime", "1", "-bf", "0", "-profile:v", "main", "-tag:v", "hvc1",
             "-pix_fmt", "yuv420p",
-            "-b:v:0", "4M", "-maxrate:v:0", "4M", "-bufsize:v:0", "8M",
-            "-b:v:1", "1M", "-maxrate:v:1", "1M", "-bufsize:v:1", "2M",
-            // 키프레임을 2초마다 강제로 넣어 조각 경계와 맞춘다. GOP도 2초로 둔다(원본은 30fps로 맞춰 둔다).
-            // VideoToolbox는 지정하지 않으면 ffmpeg 기본값 12프레임마다 키프레임을 넣어 화질이 떨어진다.
-            "-force_key_frames", "expr:gte(t,n_forced*2)", "-g", "60",
-            "-f", "hls",
-            "-hls_time", "2",
-            "-hls_segment_type", "fmp4",
-            // 조각 900개(30분)를 남기고 오래된 조각은 지운다. 다시 켜면 이어 쓴다.
-            // 멈춰도 목록 끝 표시(EXT-X-ENDLIST)를 넣지 않는다. 실시간 목록이 녹화 영상처럼 보이지 않도록.
-            "-hls_list_size", "900",
-            "-hls_flags", "delete_segments+append_list+program_date_time+independent_segments+omit_endlist",
-            "-hls_segment_filename", "\(out)/%v/seg_%d.m4s",
-            "-master_pl_name", "master.m3u8",
-            "-var_stream_map", "v:0,name:1080 v:1,name:480",
-            "\(out)/%v/index.m3u8",
-            // 정지 이미지. 앞의 HLS 출력 옵션이 섞이지 않도록 HLS 출력 뒤에 둔다.
-            // mjpeg 인코더의 프레임 스레딩은 이미지를 쥐고 있다가 끌 때에야 내놓으므로 스레드를 하나로 둔다.
-            // 한 파일을 덮어쓰되, 앱이 반쯤 쓴 파일을 받지 않게 임시 파일에 쓴 뒤 이름을 바꾼다.
-            "-map", "[still]", "-c:v", "mjpeg", "-q:v", "3", "-threads", "1",
-            "-f", "image2", "-update", "1", "-atomic_writing", "1",
-            "\(out)/still.jpg",
-        ]
+        ] + HLSLadder.rateArguments
+            // VideoToolbox는 키프레임을 지정하지 않으면 ffmpeg 기본값 12프레임마다 넣어 화질이 떨어진다.
+            + HLSLadder.keyframeArguments
+            + HLSLadder.hlsArguments + [
+                // 조각 900개(30분)를 남기고 오래된 조각은 지운다. 다시 켜면 이어 쓴다.
+                // 멈춰도 목록 끝 표시(EXT-X-ENDLIST)를 넣지 않는다. 실시간 목록이 녹화 영상처럼 보이지 않도록.
+                "-hls_list_size", "900",
+                "-hls_flags", "delete_segments+append_list+program_date_time+independent_segments+omit_endlist",
+            ] + HLSLadder.outputArguments(outputDirectory) + [
+                // 정지 이미지. 앞의 HLS 출력 옵션이 섞이지 않도록 HLS 출력 뒤에 둔다.
+                // mjpeg 인코더의 프레임 스레딩은 이미지를 쥐고 있다가 끌 때에야 내놓으므로 스레드를 하나로 둔다.
+                // 한 파일을 덮어쓰되, 앱이 반쯤 쓴 파일을 받지 않게 임시 파일에 쓴 뒤 이름을 바꾼다.
+                "-map", "[still]", "-c:v", "mjpeg", "-q:v", "3", "-threads", "1",
+                "-f", "image2", "-update", "1", "-atomic_writing", "1",
+                "\(out)/still.jpg",
+            ]
     }
 }

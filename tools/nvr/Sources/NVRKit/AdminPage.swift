@@ -5,7 +5,7 @@ struct AdminPage: Sendable {
     let access: AdminAccess
     let channels: [LiveChannel]
     let streamer: LiveStreamer
-    let video: VideoEndpoint
+    let videoListener: WiFiListener
     let sender: NotificationSender
 
     func handle(_ request: HTTPRequest) -> HTTPResponse {
@@ -17,10 +17,7 @@ struct AdminPage: Sendable {
         switch request.method {
         case "GET":
             guard path == "/" else { return getSubpage(String(path)) ?? .text(404, "없는 경로입니다") }
-            return HTTPResponse(
-                status: 200,
-                headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
-                body: Data(page().utf8))
+            return Self.html(page(), refresh: true)
         case "POST":
             // 다른 사이트의 페이지가 이 페이지로 폼을 보내지 못하게 한다.
             if let origin = request.headers["origin"], origin != "http://\(host)" {
@@ -66,34 +63,16 @@ struct AdminPage: Sendable {
                 """
         }.joined(separator: "\n")
 
-        let appRun = switch video.status {
+        let appRun = switch videoListener.status {
         case .open(let host):
-            "<p><code>\(Self.escape(NVRServer.appRunCommand(videoAddress: "\(host):\(video.port)")))</code></p>"
+            "<p><code class=\"command\">\(Self.escape(NVRServer.appRunCommand(videoAddress: "\(host):\(videoListener.port)")))</code></p>"
         case .noAddress:
             "<p class=\"off\">Wi‑Fi 인터페이스에 IPv4 주소가 없습니다. 영상 서버를 닫았습니다. 주소가 생기면 다시 엽니다.</p>"
         case .failed(let host, let reason):
-            "<p class=\"off\">새 주소 \(Self.escape(host)):\(video.port)에 영상 서버를 열지 못했습니다. 다시 해 보는 중입니다. (\(Self.escape(reason)))</p>"
+            "<p class=\"off\">새 주소 \(Self.escape(host)):\(videoListener.port)에 영상 서버를 열지 못했습니다. 다시 해 보는 중입니다. (\(Self.escape(reason)))</p>"
         }
 
         return """
-            <!doctype html>
-            <html lang="ko">
-            <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <meta http-equiv="refresh" content="5">
-            <title>NVR 시연 도구</title>
-            <style>
-            body { font-family: -apple-system, sans-serif; margin: 24px; max-width: 720px; color: #1d1d1f; }
-            h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; }
-            table { border-collapse: collapse; width: 100%; }
-            td { padding: 8px 12px 8px 0; border-bottom: 1px solid #e5e5ea; }
-            .on { color: #248a3d; } .off { color: #c9342c; }
-            code { background: #f2f2f7; padding: 4px 6px; border-radius: 4px; user-select: all; }
-            button { font-size: 14px; padding: 4px 12px; }
-            </style>
-            </head>
-            <body>
             <h1>NVR 시연 도구</h1>
             <p><a href="/notifications">알림 보내기</a> · <a href="/settings">설정</a></p>
             <h2>앱 실행</h2>
@@ -102,9 +81,42 @@ struct AdminPage: Sendable {
             <table>
             \(rows)
             </table>
+            """
+    }
+
+    /// 관리자 페이지의 화면 하나(`<body>` 안)를 HTML 문서로 감싸 200으로 내준다. 브라우저가 저장해 두지 않게 한다.
+    /// `refresh`면 5초마다 새로 고친다.
+    static func html(_ body: String, refresh: Bool = false) -> HTTPResponse {
+        let refreshLine = refresh ? #"<meta http-equiv="refresh" content="5">"# + "\n" : ""
+        let document = """
+            <!doctype html>
+            <html lang="ko">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            \(refreshLine)<title>NVR 시연 도구</title>
+            <style>
+            body { font-family: -apple-system, sans-serif; margin: 24px; max-width: 720px; color: #1d1d1f; }
+            h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; }
+            table { border-collapse: collapse; width: 100%; }
+            td { padding: 8px 12px 8px 0; border-bottom: 1px solid #e5e5ea; }
+            .on { color: #248a3d; } .off { color: #c9342c; }
+            code { background: #f2f2f7; padding: 2px 4px; border-radius: 4px; }
+            code.command { padding: 4px 6px; user-select: all; }
+            input { width: 100%; box-sizing: border-box; font-size: 14px; padding: 6px; }
+            select, button { font-size: 14px; padding: 4px 12px; }
+            small { color: #6e6e73; }
+            </style>
+            </head>
+            <body>
+            \(body)
             </body>
             </html>
             """
+        return HTTPResponse(
+            status: 200,
+            headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
+            body: Data(document.utf8))
     }
 
     /// `Host` 헤더에서 포트를 뗀 이름.

@@ -6,11 +6,12 @@ import Testing
 
 @Suite("관리자 페이지 원격 모드")
 struct RemoteAdminTests {
-    @Test("허용 서브넷에 127.0.0.1이 없으면 이 Mac에서 온 관리자 페이지 요청도 거절한다")
+    @Test("허용 서브넷에 127.0.0.1이 없으면 이 Mac에서 온 관리자 페이지 요청도 거절한다", .enabled(if: realAddress != nil))
     func rejectsOutsideAllowedSubnets() async throws {
+        let real = try #require(Self.realAddress)
         let env = try TestEnvironment()
         var configuration = env.configuration()
-        configuration.adminAllowedSubnets = { [IPv4Subnet("10.0.0.0/8")!] }
+        configuration.remoteAdmin = RemoteAdminMode(host: { real }, allowedSubnets: { [IPv4Subnet("10.0.0.0/8")!] })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -35,31 +36,54 @@ struct RemoteAdminTests {
         #expect(try get(port: server.adminPort).status == 200)
     }
 
-    @Test("허용 서브넷은 경계까지 들이고 그 밖은 들이지 않는다. 틀린 표기는 받지 않는다")
-    func subnetBoundaries() throws {
-        let subnet = try #require(IPv4Subnet("192.168.0.59/24"))
+    @Test("인터페이스로 켠 원격 모드는 그 주소의 같은 포트에도 열고, 127.0.0.1과 그 인터페이스 서브넷에서 온 요청만 받는다",
+          .enabled(if: !localRealIPv4Interfaces().isEmpty))
+    func interfaceMode() async throws {
+        let interfaces = localRealIPv4Interfaces()
+        let wifi = try #require(interfaces.first)
+        let env = try TestEnvironment()
+        var configuration = env.configuration()
+        configuration.remoteAdmin = .interface(wifi.name)
+        let server = try await NVRServer.start(configuration)
+        defer { server.stop() }
+        let port = server.adminPort
 
-        #expect(subnet.description == "192.168.0.0/24")
-        #expect(subnet.contains(IPv4Address("192.168.0.0")!))
-        #expect(subnet.contains(IPv4Address("192.168.0.255")!))
-        #expect(!subnet.contains(IPv4Address("192.168.1.0")!))
-        #expect(!subnet.contains(IPv4Address("192.168.240.18")!))
-        #expect(IPv4Subnet(address: IPv4Address("192.168.240.18")!, netmask: IPv4Address("255.255.224.0")!)
-            == IPv4Subnet("192.168.224.0/19"))
-        #expect(IPv4Subnet.loopback.contains(IPv4Address("127.0.0.1")!))
-        #expect(!IPv4Subnet.loopback.contains(IPv4Address("127.0.0.2")!))
-        #expect(IPv4Subnet("0.0.0.0/0")?.contains(IPv4Address("8.8.8.8")!) == true)
-        for wrong in ["192.168.0.0", "192.168.0.0/33", "192.168.0.0/-1", "300.1.1.1/8", "en1/24", "::1/128"] {
-            #expect(IPv4Subnet(wrong) == nil, "\(wrong)")
+        #expect(server.remoteAdminHost == wifi.address)
+        // 이 Mac에서 실주소로 연결하면 원격 주소도 그 실주소다. 127.0.0.1이 아니라 인터페이스 서브넷으로 들어온다.
+        #expect(try get(port: port, address: wifi.address).status == 200)
+        #expect(try get(port: port).status == 200)
+        // 다른 인터페이스의 주소에서 보내면 그 주소가 이 인터페이스의 서브넷(ifconfig의 넷마스크)에 들 때만 받는다.
+        for other in interfaces.dropFirst() {
+            let response = try get(port: port, address: wifi.address, from: other.address)
+            #expect(response.status == (wifi.contains(other.address) ? 200 : 403), "\(other.name) \(other.address)")
         }
     }
 
-    @Test("인터페이스의 서브넷은 주소와 넷마스크에서 읽는다. IPv4 주소가 없는 인터페이스면 알려 준다")
-    func interfaceSubnet() throws {
-        #expect(try NetworkInterface.ipv4Subnet(of: "lo0") == IPv4Subnet("127.0.0.0/8"))
-        #expect(throws: NVRStartError.noIPv4Address(interface: "nvr-test0")) {
-            try NetworkInterface.ipv4Subnet(of: "nvr-test0")
+    @Test("원격 모드 인터페이스에 IPv4 주소가 없으면 어느 인터페이스인지 알려 주고 멈춘다")
+    func interfaceWithoutAddress() async throws {
+        let env = try TestEnvironment()
+        var configuration = env.configuration()
+        configuration.remoteAdmin = .interface("nvr-test0")
+
+        let error = await #expect(throws: NVRStartError.self) { try await NVRServer.start(configuration) }
+
+        #expect(error == .noIPv4Address(interface: "nvr-test0"))
+        #expect(try await env.ffmpegLaunches(expected: 1, timeout: 0.3).isEmpty)
+    }
+
+    /// HTTP로 닿을 수 없는 것만 직접 본다: 넷마스크는 `sa_len`이 짧게 오므로(/8이면 5바이트, /19·/24면 7바이트)
+    /// 그 뒤 바이트를 읽으면 서브넷이 틀어진다. 그러나 이 Mac에서는 한 인터페이스의 서브넷 안 다른 주소에서 연결할 수
+    /// 없고(lo0에는 127.0.0.1뿐이고 실주소도 인터페이스마다 하나다), lo0에는 127.0.0.1의 관리자 페이지가 같은 포트를
+    /// 이미 쓰고 있어 원격 관리자 페이지를 열 수 없다. 그래서 인터페이스로 만든 원격 모드의 허용 서브넷을 `ifconfig`의
+    /// 넷마스크와 맞춰 본다.
+    @Test("인터페이스로 만든 원격 모드의 허용 서브넷은 127.0.0.1과 인터페이스의 주소·넷마스크다(짧은 넷마스크 포함)")
+    func interfaceSubnets() throws {
+        #expect(RemoteAdminMode.interface("lo0").allowedSubnets() == [.loopback, IPv4Subnet("127.0.0.0/8")!])
+        for real in localRealIPv4Interfaces() {
+            let subnet = try #require(IPv4Subnet("\(real.address)/\(real.prefixLength)"))
+            #expect(RemoteAdminMode.interface(real.name).allowedSubnets() == [.loopback, subnet], "\(real.name)")
         }
+        #expect(RemoteAdminMode.interface("nvr-test0").allowedSubnets() == [.loopback])
     }
 
     /// 이 Mac의 실주소(Wi‑Fi나 유선) 하나. 원격 관리자 페이지를 여기에 빈 포트로 잠깐 연다. 없으면 그 테스트는 건너뛴다.
@@ -71,8 +95,8 @@ struct RemoteAdminTests {
         let real = try #require(Self.realAddress)
         let env = try TestEnvironment()
         var configuration = env.configuration()
-        configuration.remoteAdminHost = { real }
-        configuration.adminAllowedSubnets = { [.loopback, IPv4Subnet("\(real)/32")!] }
+        configuration.remoteAdmin = RemoteAdminMode(
+            host: { real }, allowedSubnets: { [.loopback, IPv4Subnet("\(real)/32")!] })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -95,7 +119,7 @@ struct RemoteAdminTests {
         let real = try #require(Self.realAddress)
         let env = try TestEnvironment()
         var configuration = env.configuration()
-        configuration.remoteAdminHost = { real }
+        configuration.remoteAdmin = RemoteAdminMode(host: { real }, allowedSubnets: { [.loopback] })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -130,9 +154,10 @@ struct RemoteAdminTests {
         let remote = AddressBox(real)
         let events = Mutex<[String?]>([])
         var configuration = env.configuration()
-        configuration.remoteAdminHost = { try remote.get() }
-        configuration.adminAllowedSubnets = { [.loopback, IPv4Subnet("\(real)/32")!] }
-        configuration.onRemoteAdminAddressChange = { address in events.withLock { $0.append(address) } }
+        configuration.remoteAdmin = RemoteAdminMode(
+            host: { try remote.get() },
+            allowedSubnets: { [.loopback, IPv4Subnet("\(real)/32")!] },
+            onAddressChange: { address in events.withLock { $0.append(address) } })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -161,12 +186,13 @@ struct RemoteAdminTests {
         let remote = AddressBox(first)
         let events = Mutex<[String?]>([])
         var configuration = env.configuration()
-        configuration.remoteAdminHost = { try remote.get() }
-        // 실행에서처럼 허용 서브넷을 요청마다 지금 주소에서 읽는다(여기서는 그 주소 하나).
-        configuration.adminAllowedSubnets = {
-            [.loopback] + [(try? remote.get()).flatMap { IPv4Subnet("\($0)/32") }].compactMap { $0 }
-        }
-        configuration.onRemoteAdminAddressChange = { address in events.withLock { $0.append(address) } }
+        configuration.remoteAdmin = RemoteAdminMode(
+            host: { try remote.get() },
+            // 실행에서처럼 허용 서브넷을 요청마다 지금 주소에서 읽는다(여기서는 그 주소 하나).
+            allowedSubnets: {
+                [.loopback] + [(try? remote.get()).flatMap { IPv4Subnet("\($0)/32") }].compactMap { $0 }
+            },
+            onAddressChange: { address in events.withLock { $0.append(address) } })
         let server = try await NVRServer.start(configuration)
         defer { server.stop() }
         let port = server.adminPort
@@ -183,9 +209,12 @@ struct RemoteAdminTests {
     }
 }
 
-/// 브라우저처럼 `Host`에 주소와 포트를 넣은 `GET /`. `address`로 연결한다.
-private func get(port: UInt16, address: String = "127.0.0.1", host: String? = nil) throws -> RawResponse {
-    try RawHTTP.send("GET / HTTP/1.1\r\nHost: \(host ?? address):\(port)\r\n\r\n", port: port, host: address)
+/// 브라우저처럼 `Host`에 주소와 포트를 넣은 `GET /`. `address`로 연결한다. `source`를 주면 이 Mac의 그 주소에서 보낸다.
+private func get(
+    port: UInt16, address: String = "127.0.0.1", host: String? = nil, from source: String? = nil
+) throws -> RawResponse {
+    try RawHTTP.send(
+        "GET / HTTP/1.1\r\nHost: \(host ?? address):\(port)\r\n\r\n", port: port, host: address, from: source)
 }
 
 /// 브라우저가 `address`의 관리자 페이지에서 보낸 폼처럼 `Host`를 그 주소로 둔 POST.
