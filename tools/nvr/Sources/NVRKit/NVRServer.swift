@@ -13,35 +13,35 @@ public final class NVRServer: Sendable {
     /// 송출하는 채널의 실시간 마스터 목록 경로. 예: `/live/nvr-1/ch1/master.m3u8`
     public let livePlaylistPaths: [String]
 
-    private let video: VideoEndpoint
+    private let videoListener: WiFiListener
     private let admin: HTTPServer
     /// 원격 관리자 페이지(Wi‑Fi 주소의 같은 포트). 원격 모드가 아니면 nil.
-    private let remoteAdmin: VideoEndpoint?
+    private let remoteAdminListener: WiFiListener?
     private let streamer: LiveStreamer
     private let watchdog: Process
 
     private init(
-        videoPort: UInt16, adminPort: UInt16, livePlaylistPaths: [String], video: VideoEndpoint, admin: HTTPServer,
-        remoteAdmin: VideoEndpoint?, streamer: LiveStreamer, watchdog: Process
+        videoPort: UInt16, adminPort: UInt16, livePlaylistPaths: [String], videoListener: WiFiListener,
+        admin: HTTPServer, remoteAdminListener: WiFiListener?, streamer: LiveStreamer, watchdog: Process
     ) {
         self.videoPort = videoPort
         self.adminPort = adminPort
         self.livePlaylistPaths = livePlaylistPaths
-        self.video = video
+        self.videoListener = videoListener
         self.admin = admin
-        self.remoteAdmin = remoteAdmin
+        self.remoteAdminListener = remoteAdminListener
         self.streamer = streamer
         self.watchdog = watchdog
     }
 
     /// 영상 서버가 지금 열린 주소. 주소가 없어 닫혔으면 nil.
     public var videoHost: String? {
-        if case .open(let host) = video.status { host } else { nil }
+        if case .open(let host) = videoListener.status { host } else { nil }
     }
 
     /// 원격 관리자 페이지가 지금 열린 주소. 원격 모드가 아니거나 주소가 없어 닫혔으면 nil.
     public var remoteAdminHost: String? {
-        if case .open(let host) = remoteAdmin?.status { host } else { nil }
+        if case .open(let host) = remoteAdminListener?.status { host } else { nil }
     }
 
     /// 지금 영상 서버 주소를 넣은 앱 실행 명령.
@@ -56,7 +56,8 @@ public final class NVRServer: Sendable {
             throw NVRStartError.ffmpegNotFound(path: configuration.ffmpegPath)
         }
         try FFmpegLocator.requireDrawtext(ffmpegPath: configuration.ffmpegPath)
-        try FFmpegLocator.requireEncoder(ffmpegPath: configuration.ffmpegPath)
+        try FFmpegLocator.requireEncoder(
+            LiveStreamArguments.encoder, for: "실시간 송출", ffmpegPath: configuration.ffmpegPath)
         let catalog = try DeviceCatalog.load(from: configuration.devices)
         let manifest = try MediaManifest.load(from: configuration.mediaManifest)
         let channels = try catalog.liveChannels(
@@ -68,74 +69,64 @@ public final class NVRServer: Sendable {
             ffmpegPath: configuration.ffmpegPath, channels: channels, liveRoot: liveRoot,
             policy: configuration.restartPolicy)
         let videoServer = VideoServer(hlsRoot: configuration.hlsRoot) { streamer.status($0)?.isLive == true }
-        let video = VideoEndpoint(
+        let videoListener = WiFiListener(
             readHost: configuration.videoHost, handler: videoServer.handle,
             interval: configuration.addressCheckInterval, onChange: configuration.onVideoAddressChange)
-        let videoPort = try await video.open(port: configuration.videoPort)
+        let videoPort = try await videoListener.open(port: configuration.videoPort)
 
-        let access = AdminAccess(subnets: configuration.adminAllowedSubnets, remoteHost: configuration.remoteAdminHost)
-        let page = AdminPage(
-            access: access,
-            channels: channels,
-            streamer: streamer,
-            video: video,
-            sender: NotificationSender(settingsFile: configuration.notificationSettingsFile, session: configuration.apnsSession),
-        )
-        let admin = HTTPServer(host: adminHost, port: configuration.adminPort, handler: page.handle)
-        let adminPort: UInt16
+        // 여기서부터 실패하면 그때까지 연 것을 거꾸로 닫는다.
+        var opened: [() -> Void] = [videoListener.stop]
         do {
-            adminPort = try await admin.start()
-        } catch {
-            video.stop()
-            throw error
-        }
-        // 원격 모드: 127.0.0.1에서 실제로 잡은 포트를 Wi‑Fi 주소에도 연다. 주소가 바뀌면 영상 서버처럼 따라간다.
-        let remoteAdmin = configuration.remoteAdminHost.map {
-            VideoEndpoint(
-                readHost: $0, handler: page.handle, interval: configuration.addressCheckInterval,
-                onChange: configuration.onRemoteAdminAddressChange, name: "원격 관리자 페이지")
-        }
-        do {
-            _ = try await remoteAdmin?.open(port: adminPort)
-        } catch {
-            admin.stop()
-            video.stop()
-            throw error
-        }
+            let page = AdminPage(
+                access: AdminAccess(remote: configuration.remoteAdmin),
+                channels: channels,
+                streamer: streamer,
+                videoListener: videoListener,
+                sender: NotificationSender(
+                    settingsFile: configuration.notificationSettingsFile, session: configuration.apnsSession),
+            )
+            let admin = HTTPServer(host: adminHost, port: configuration.adminPort, handler: page.handle)
+            let adminPort = try await admin.start()
+            opened.append(admin.stop)
+            // 원격 모드: 127.0.0.1에서 실제로 잡은 포트를 Wi‑Fi 주소에도 연다. 주소가 바뀌면 영상 서버처럼 따라간다.
+            let remoteAdminListener = configuration.remoteAdmin.map {
+                WiFiListener(
+                    readHost: $0.host, handler: page.handle, interval: configuration.addressCheckInterval,
+                    onChange: $0.onAddressChange, name: "원격 관리자 페이지")
+            }
+            _ = try await remoteAdminListener?.open(port: adminPort)
+            if let remoteAdminListener { opened.append(remoteAdminListener.stop) }
 
-        // 포트를 잡은 뒤에 치운다. 포트가 쓰이고 있으면(도구가 이미 켜져 있으면) 그 도구의 ffmpeg는 건드리지 않는다.
-        LeftoverFFmpeg.terminate(liveRoot: liveRoot)
-        LiveFolders.clearStale(liveRoot: liveRoot)
-        let watchdog: Process
-        do {
+            // 포트를 잡은 뒤에 치운다. 포트가 쓰이고 있으면(도구가 이미 켜져 있으면) 그 도구의 ffmpeg는 건드리지 않는다.
+            LeftoverFFmpeg.terminate(liveRoot: liveRoot)
+            LiveFolders.clearStale(liveRoot: liveRoot)
+            opened.append(streamer.stopAll)
             try streamer.startAll()
-            watchdog = try LeftoverFFmpeg.startWatchdog(liveRoot: liveRoot)
+            let watchdog = try LeftoverFFmpeg.startWatchdog(liveRoot: liveRoot)
+
+            videoListener.startMonitoring()
+            remoteAdminListener?.startMonitoring()
+            return NVRServer(
+                videoPort: videoPort,
+                adminPort: adminPort,
+                livePlaylistPaths: channels.map { "/live/\($0.livePath)/master.m3u8" },
+                videoListener: videoListener,
+                admin: admin,
+                remoteAdminListener: remoteAdminListener,
+                streamer: streamer,
+                watchdog: watchdog)
         } catch {
-            streamer.stopAll()
-            remoteAdmin?.stop()
-            admin.stop()
-            video.stop()
+            opened.reversed().forEach { $0() }
             throw error
         }
-        video.startMonitoring()
-        remoteAdmin?.startMonitoring()
-        return NVRServer(
-            videoPort: videoPort,
-            adminPort: adminPort,
-            livePlaylistPaths: channels.map { "/live/\($0.livePath)/master.m3u8" },
-            video: video,
-            admin: admin,
-            remoteAdmin: remoteAdmin,
-            streamer: streamer,
-            watchdog: watchdog)
     }
 
     /// 송출(ffmpeg)을 모두 끝내고 영상 서버와 관리자 페이지(원격 포함)를 닫는다.
     public func stop() {
-        video.stop()
+        videoListener.stop()
         streamer.stopAll()
         watchdog.terminate()
-        remoteAdmin?.stop()
+        remoteAdminListener?.stop()
         admin.stop()
     }
 }

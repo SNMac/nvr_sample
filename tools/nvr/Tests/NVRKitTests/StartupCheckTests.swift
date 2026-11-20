@@ -51,7 +51,7 @@ struct StartupCheckTests {
 
         let error = await #expect(throws: NVRStartError.self) { try await NVRServer.start(env.configuration()) }
 
-        #expect(error == .encoderMissing(path: env.fakeFFmpeg.path, encoder: "hevc_videotoolbox"))
+        #expect(error == .encoderMissing(path: env.fakeFFmpeg.path, encoder: "hevc_videotoolbox", purpose: "실시간 송출"))
         #expect(try await env.ffmpegLaunches(expected: 1, timeout: 0.3).isEmpty)
     }
 

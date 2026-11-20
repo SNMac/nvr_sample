@@ -21,6 +21,11 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
+/// 켜거나 변환하다 난 오류를 찍고 끝낸다. 도구의 오류(`NVRStartError`, `VODConversionError`)는 설명이 그대로 읽을 수 있는 문장이다.
+func fail(_ error: any Error) -> Never {
+    fail("\(error)")
+}
+
 // 인자
 var interfaceName = "en1"
 var remoteAdmin = false
@@ -65,10 +70,8 @@ if makeVOD {
             mediaManifest: toolsDirectory.appendingPathComponent("media.json"),
             ffmpegPath: try FFmpegLocator.locate())
         try VODConverter.convertAll(configuration) { print($0) }
-    } catch let error as NVRStartError {
-        fail(error.description)
     } catch {
-        fail("\(error)")
+        fail(error)
     }
     print("지난 날 VOD를 만들었습니다: \(hlsRoot.appendingPathComponent("vod").path)")
     exit(0)
@@ -109,22 +112,15 @@ do {
         mediaDirectory: dataDirectory.appendingPathComponent("media"),
         mediaManifest: toolsDirectory.appendingPathComponent("media.json"),
         devices: repositoryDirectory.appendingPathComponent("assets/mock/devices.json"),
-        ffmpegPath: ffmpeg)
+        ffmpegPath: ffmpeg,
+        notificationSettingsFile: toolsDirectory.appendingPathComponent("secrets/config.json"))
     if remoteAdmin {
-        // 허용 서브넷은 요청마다 인터페이스에서 읽어 주소가 바뀌어도 따라간다.
-        configuration.remoteAdminHost = { try NetworkInterface.ipv4Address(of: interface) }
-        configuration.adminAllowedSubnets = {
-            [.loopback] + [try? NetworkInterface.ipv4Subnet(of: interface)].compactMap { $0 }
-        }
-        configuration.onRemoteAdminAddressChange = announceRemoteAdmin
+        configuration.remoteAdmin = .interface(interface, onAddressChange: announceRemoteAdmin)
     }
     configuration.onVideoAddressChange = announceAddress
-    configuration.notificationSettingsFile = toolsDirectory.appendingPathComponent("secrets/config.json")
     server = try await NVRServer.start(configuration)
-} catch let error as NVRStartError {
-    fail(error.description)
 } catch {
-    fail("\(error)")
+    fail(error)
 }
 
 let videoAddress = "\(server.videoHost ?? "?"):\(server.videoPort)"

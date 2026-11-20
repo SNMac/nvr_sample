@@ -17,16 +17,10 @@ public enum FFmpegLocator {
         else { throw NVRStartError.drawtextMissing(path: ffmpegPath) }
     }
 
-    /// 실시간 송출에 쓰는 하드웨어 H.265 인코더(ADR 0009)가 있는지 확인한다.
-    static func requireEncoder(ffmpegPath: String) throws {
-        guard try list("-encoders", ffmpegPath: ffmpegPath).contains(LiveStreamArguments.encoder)
-        else { throw NVRStartError.encoderMissing(path: ffmpegPath, encoder: LiveStreamArguments.encoder) }
-    }
-
-    /// 지난 날 VOD 변환에 쓰는 소프트웨어 H.265 인코더가 있는지 확인한다.
-    static func requireVODEncoder(ffmpegPath: String) throws {
-        guard try list("-encoders", ffmpegPath: ffmpegPath).contains(VODArguments.encoder)
-        else { throw NVRStartError.vodEncoderMissing(path: ffmpegPath, encoder: VODArguments.encoder) }
+    /// 인코더가 있는지 확인한다. `purpose`는 안내 문구에 쓰는 쓰임새다(예: 실시간 송출).
+    static func requireEncoder(_ encoder: String, for purpose: String, ffmpegPath: String) throws {
+        guard try list("-encoders", ffmpegPath: ffmpegPath).contains(encoder)
+        else { throw NVRStartError.encoderMissing(path: ffmpegPath, encoder: encoder, purpose: purpose) }
     }
 
     /// `ffmpeg -filters`·`-encoders` 목록의 이름들. 각 줄은 "<플래그> <이름> <설명>" 모양이다.

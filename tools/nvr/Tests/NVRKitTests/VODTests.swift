@@ -114,7 +114,7 @@ struct VODTests {
             try VODConverter.convertAll(vodConfiguration(env)) { _ in }
         }
 
-        #expect(error == .vodEncoderMissing(path: env.fakeFFmpeg.path, encoder: "libx265"))
+        #expect(error == .encoderMissing(path: env.fakeFFmpeg.path, encoder: "libx265", purpose: "지난 날 VOD 변환"))
         #expect(error?.description.contains("지난 날 VOD") == true)
         #expect(error?.description.contains("ffmpeg-full") == true)
         #expect(try await env.ffmpegLaunches(expected: 1, timeout: 0.3).isEmpty)
@@ -158,11 +158,11 @@ struct VODTests {
         let env = try TestEnvironment()
         try env.useFinishingFFmpeg(status: 1)
 
-        let error = #expect(throws: NVRStartError.self) {
+        let error = #expect(throws: VODConversionError.self) {
             try VODConverter.convertAll(vodConfiguration(env)) { _ in }
         }
 
-        #expect(error == .vodFailed(segment: "nvr-1 CH1 d1-1400", status: 1))
+        #expect(error == .ffmpegFailed(span: "nvr-1 CH1 d1-1400", status: 1))
         #expect(error?.description.contains("nvr-1 CH1 d1-1400") == true)
         #expect(try await env.ffmpegLaunches(expected: 2, timeout: 0.3).count == 1)
     }

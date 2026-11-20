@@ -11,11 +11,26 @@ struct NotificationSettings: Codable, Sendable, Equatable {
     /// APNs 키 파일(.p8) 경로.
     var keyPath = ""
 
+    /// 설정 항목 하나: 폼 필드·설정 파일의 키, 화면 이름, 값.
+    struct Field: Sendable {
+        let key: String
+        let label: String
+        let value: KeyPath<NotificationSettings, String> & Sendable
+    }
+
+    /// 설정 항목. 설정 화면의 순서대로.
+    static var fields: [Field] {
+        [
+            Field(key: "deviceToken", label: "기기 토큰", value: \.deviceToken),
+            Field(key: "keyId", label: "Key ID", value: \.keyId),
+            Field(key: "teamId", label: "Team ID", value: \.teamId),
+            Field(key: "keyPath", label: "키 파일 경로", value: \.keyPath),
+        ]
+    }
+
     /// 비어 있는 항목의 화면 이름. 설정 화면의 순서대로.
     var missingItems: [String] {
-        [(deviceToken, "기기 토큰"), (keyId, "Key ID"), (teamId, "Team ID"), (keyPath, "키 파일 경로")]
-            .filter { $0.0.isEmpty }
-            .map(\.1)
+        Self.fields.filter { self[keyPath: $0.value].isEmpty }.map(\.label)
     }
 }
 

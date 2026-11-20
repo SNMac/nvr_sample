@@ -113,6 +113,35 @@ struct NotificationTests {
         #expect(alert["body"] == "본사 1층 NVR, CH2 주차장에서 \(hour)시 \(minute)분에 감지됨")
     }
 
+    @Test("같은 채널에서 같은 초에 두 번 보내면 두 번째 id 뒤에 -2를 붙여 겹치지 않게 한다")
+    func distinctIdsWithinSecond() async throws {
+        let env = try TestEnvironment()
+        try env.writeChannels(Self.channels)
+        let server = try await NVRServer.start(env.configuration())
+        defer { server.stop() }
+        let port = server.adminPort
+        let token = try configure(env, port: port)
+
+        // 같은 초에 두 번 보낼 때까지 잇달아 보낸다(보내기 하나는 수 밀리초라 곧 같은 초가 된다).
+        var alarms: [(at: String, id: String)] = []
+        for _ in 0..<20 {
+            _ = try Admin.postForm("/notifications", [("channel", "nvr-1/ch2"), ("type", "motion")], port: port)
+            let sent = try #require(APNsStub.requests(for: token).last)
+            let json = try #require(try JSONSerialization.jsonObject(with: sent.body) as? [String: Any])
+            let alarm = try #require(json["alarm"] as? [String: Any])
+            alarms.append((try #require(alarm["at"] as? String), try #require(alarm["id"] as? String)))
+            if alarms.count >= 2, alarms[alarms.count - 2].at == alarms[alarms.count - 1].at { break }
+        }
+
+        let (first, second) = (alarms[alarms.count - 2], alarms[alarms.count - 1])
+        try #require(first.at == second.at)
+        let digits = first.at.prefix(19).filter(\.isNumber)
+        let base = "p-\(digits.prefix(8))-\(digits.dropFirst(8))-nvr-1-2"
+        #expect(first.id == base)
+        #expect(second.id == "\(base)-2")
+        #expect(Set(alarms.map(\.id)).count == alarms.count)
+    }
+
     @Test("JWT는 요청마다 새로 만들지 않고 다시 쓴다. Key ID를 바꿔 저장하면 새 Key ID로 만든다")
     func reusesProviderToken() async throws {
         let env = try TestEnvironment()
