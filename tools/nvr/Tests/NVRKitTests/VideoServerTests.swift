@@ -129,4 +129,49 @@ struct VideoServerTests {
             #expect(!String(decoding: response.body, as: UTF8.self).contains("SECRET"), "\(target)")
         }
     }
+
+    @Test("정지 이미지는 image/jpeg로, 파일 수정 시각의 Last-Modified와 캐시 금지 헤더를 붙여 내준다")
+    func stillImage() async throws {
+        let env = try TestEnvironment()
+        let file = try env.writeHLSFile("live/nvr-1/ch1/still.jpg", "jpeg bytes")
+        // 2026-11-18 11:06:40.7 UTC. Last-Modified는 초 단위라 소수점 아래는 버린다.
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_795_000_000.7)], ofItemAtPath: file.path)
+        let server = try await NVRServer.start(env.configuration())
+        defer { server.stop() }
+
+        let response = try RawHTTP.get("/live/nvr-1/ch1/still.jpg", port: server.videoPort)
+
+        #expect(response.status == 200)
+        #expect(response.header("Content-Type") == "image/jpeg")
+        #expect(response.header("Last-Modified") == "Wed, 18 Nov 2026 11:06:40 GMT")
+        #expect(response.header("Cache-Control") == "no-cache")
+        #expect(response.body == Data("jpeg bytes".utf8))
+    }
+
+    @Test("송출을 멈춘 채널도 정지 이미지는 멈추기 전 마지막 시각 그대로 내준다")
+    func stillAfterStop() async throws {
+        let env = try TestEnvironment()
+        try env.writeChannels([
+            TestChannel(deviceId: "nvr-1", no: 1, name: "정문"),
+            TestChannel(deviceId: "nvr-1", no: 2, name: "주차장"),
+        ])
+        try env.writeHLSFile("live/nvr-1/ch2/master.m3u8", "#EXTM3U\n")
+        let still = try env.writeHLSFile("live/nvr-1/ch2/still.jpg", "last scene")
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_795_000_000)], ofItemAtPath: still.path)
+        let server = try await NVRServer.start(env.configuration())
+        defer { server.stop() }
+        _ = try await env.ffmpegLaunches(expected: 2)
+        #expect(try RawHTTP.get("/live/nvr-1/ch2/master.m3u8", port: server.videoPort).status == 200)
+
+        #expect(try Admin.post("/live/nvr-1/ch2/stop", port: server.adminPort).status == 303)
+
+        #expect(try RawHTTP.get("/live/nvr-1/ch2/master.m3u8", port: server.videoPort).status == 404)
+        let response = try RawHTTP.get("/live/nvr-1/ch2/still.jpg", port: server.videoPort)
+        #expect(response.status == 200)
+        #expect(response.header("Content-Type") == "image/jpeg")
+        #expect(response.header("Last-Modified") == "Wed, 18 Nov 2026 11:06:40 GMT")
+        #expect(response.body == Data("last scene".utf8))
+    }
 }
