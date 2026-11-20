@@ -47,7 +47,7 @@ public enum VODConverter {
             throw NVRStartError.ffmpegNotFound(path: ffmpeg)
         }
         try FFmpegLocator.requireDrawtext(ffmpegPath: ffmpeg)
-        try FFmpegLocator.requireVODEncoder(ffmpegPath: ffmpeg)
+        try FFmpegLocator.requireEncoder(VODArguments.encoder, for: "지난 날 VOD 변환", ffmpegPath: ffmpeg)
         let manifest = try MediaManifest.load(from: configuration.mediaManifest)
         let vodRoot = configuration.hlsRoot.appendingPathComponent("vod")
         let jobs = try manifest.channels.flatMap { channel in
