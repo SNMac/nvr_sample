@@ -146,12 +146,12 @@ struct TestEnvironment {
             mediaDirectory: mediaDirectory,
             mediaManifest: manifest,
             devices: devices,
-            ffmpegPath: (ffmpeg ?? fakeFFmpeg).path
+            ffmpegPath: (ffmpeg ?? fakeFFmpeg).path,
+            notificationSettingsFile: root.appendingPathComponent("secrets/config.json")
         )
         // 테스트가 오래 기다리지 않도록 짧게 줄인다.
         configuration.restartPolicy = RestartPolicy(delay: .milliseconds(100), quickExit: .seconds(1), maxQuickExits: 3)
         configuration.addressCheckInterval = .milliseconds(100)
-        configuration.notificationSettingsFile = root.appendingPathComponent("secrets/config.json")
         configuration.apnsSession = APNsStub.sessionConfiguration()  // 진짜 APNs로 나가지 않게
         return configuration
     }
