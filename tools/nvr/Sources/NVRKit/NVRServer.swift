@@ -74,60 +74,51 @@ public final class NVRServer: Sendable {
             interval: configuration.addressCheckInterval, onChange: configuration.onVideoAddressChange)
         let videoPort = try await videoListener.open(port: configuration.videoPort)
 
-        let page = AdminPage(
-            access: AdminAccess(remote: configuration.remoteAdmin),
-            channels: channels,
-            streamer: streamer,
-            videoListener: videoListener,
-            sender: NotificationSender(settingsFile: configuration.notificationSettingsFile, session: configuration.apnsSession),
-        )
-        let admin = HTTPServer(host: adminHost, port: configuration.adminPort, handler: page.handle)
-        let adminPort: UInt16
+        // 여기서부터 실패하면 그때까지 연 것을 거꾸로 닫는다.
+        var opened: [() -> Void] = [videoListener.stop]
         do {
-            adminPort = try await admin.start()
-        } catch {
-            videoListener.stop()
-            throw error
-        }
-        // 원격 모드: 127.0.0.1에서 실제로 잡은 포트를 Wi‑Fi 주소에도 연다. 주소가 바뀌면 영상 서버처럼 따라간다.
-        let remoteAdminListener = configuration.remoteAdmin.map {
-            WiFiListener(
-                readHost: $0.host, handler: page.handle, interval: configuration.addressCheckInterval,
-                onChange: $0.onAddressChange, name: "원격 관리자 페이지")
-        }
-        do {
+            let page = AdminPage(
+                access: AdminAccess(remote: configuration.remoteAdmin),
+                channels: channels,
+                streamer: streamer,
+                videoListener: videoListener,
+                sender: NotificationSender(
+                    settingsFile: configuration.notificationSettingsFile, session: configuration.apnsSession),
+            )
+            let admin = HTTPServer(host: adminHost, port: configuration.adminPort, handler: page.handle)
+            let adminPort = try await admin.start()
+            opened.append(admin.stop)
+            // 원격 모드: 127.0.0.1에서 실제로 잡은 포트를 Wi‑Fi 주소에도 연다. 주소가 바뀌면 영상 서버처럼 따라간다.
+            let remoteAdminListener = configuration.remoteAdmin.map {
+                WiFiListener(
+                    readHost: $0.host, handler: page.handle, interval: configuration.addressCheckInterval,
+                    onChange: $0.onAddressChange, name: "원격 관리자 페이지")
+            }
             _ = try await remoteAdminListener?.open(port: adminPort)
-        } catch {
-            admin.stop()
-            videoListener.stop()
-            throw error
-        }
+            if let remoteAdminListener { opened.append(remoteAdminListener.stop) }
 
-        // 포트를 잡은 뒤에 치운다. 포트가 쓰이고 있으면(도구가 이미 켜져 있으면) 그 도구의 ffmpeg는 건드리지 않는다.
-        LeftoverFFmpeg.terminate(liveRoot: liveRoot)
-        LiveFolders.clearStale(liveRoot: liveRoot)
-        let watchdog: Process
-        do {
+            // 포트를 잡은 뒤에 치운다. 포트가 쓰이고 있으면(도구가 이미 켜져 있으면) 그 도구의 ffmpeg는 건드리지 않는다.
+            LeftoverFFmpeg.terminate(liveRoot: liveRoot)
+            LiveFolders.clearStale(liveRoot: liveRoot)
+            opened.append(streamer.stopAll)
             try streamer.startAll()
-            watchdog = try LeftoverFFmpeg.startWatchdog(liveRoot: liveRoot)
+            let watchdog = try LeftoverFFmpeg.startWatchdog(liveRoot: liveRoot)
+
+            videoListener.startMonitoring()
+            remoteAdminListener?.startMonitoring()
+            return NVRServer(
+                videoPort: videoPort,
+                adminPort: adminPort,
+                livePlaylistPaths: channels.map { "/live/\($0.livePath)/master.m3u8" },
+                videoListener: videoListener,
+                admin: admin,
+                remoteAdminListener: remoteAdminListener,
+                streamer: streamer,
+                watchdog: watchdog)
         } catch {
-            streamer.stopAll()
-            remoteAdminListener?.stop()
-            admin.stop()
-            videoListener.stop()
+            opened.reversed().forEach { $0() }
             throw error
         }
-        videoListener.startMonitoring()
-        remoteAdminListener?.startMonitoring()
-        return NVRServer(
-            videoPort: videoPort,
-            adminPort: adminPort,
-            livePlaylistPaths: channels.map { "/live/\($0.livePath)/master.m3u8" },
-            videoListener: videoListener,
-            admin: admin,
-            remoteAdminListener: remoteAdminListener,
-            streamer: streamer,
-            watchdog: watchdog)
     }
 
     /// 송출(ffmpeg)을 모두 끝내고 영상 서버와 관리자 페이지(원격 포함)를 닫는다.
