@@ -6,6 +6,7 @@ struct AdminPage: Sendable {
     let channels: [LiveChannel]
     let streamer: LiveStreamer
     let video: VideoEndpoint
+    let sender: NotificationSender
 
     func handle(_ request: HTTPRequest) -> HTTPResponse {
         guard access.allows(request.remoteAddress) else { return .text(403, "허용하지 않는 곳에서 온 요청입니다") }
@@ -15,7 +16,7 @@ struct AdminPage: Sendable {
         let path = request.target.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0]
         switch request.method {
         case "GET":
-            guard path == "/" else { return .text(404, "없는 경로입니다") }
+            guard path == "/" else { return getSubpage(String(path)) ?? .text(404, "없는 경로입니다") }
             return HTTPResponse(
                 status: 200,
                 headers: [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store")],
@@ -25,7 +26,7 @@ struct AdminPage: Sendable {
             if let origin = request.headers["origin"], origin != "http://\(host)" {
                 return .text(403, "다른 사이트에서 보낸 요청은 받지 않습니다")
             }
-            return control(String(path))
+            return postSubpage(String(path), body: request.body) ?? control(String(path))
         default:
             return .text(405, "GET과 POST만 받습니다", headers: [("Allow", "GET, POST")])
         }
@@ -94,6 +95,7 @@ struct AdminPage: Sendable {
             </head>
             <body>
             <h1>NVR 시연 도구</h1>
+            <p><a href="/notifications">알림 보내기</a> · <a href="/settings">설정</a></p>
             <h2>앱 실행</h2>
             \(appRun)
             <h2>실시간 송출</h2>
@@ -111,7 +113,7 @@ struct AdminPage: Sendable {
         return host[..<colon].lowercased()
     }
 
-    private static func escape(_ text: String) -> String {
+    static func escape(_ text: String) -> String {
         text.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")

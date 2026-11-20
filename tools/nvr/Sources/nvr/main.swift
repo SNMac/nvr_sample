@@ -119,6 +119,7 @@ do {
         configuration.onRemoteAdminAddressChange = announceRemoteAdmin
     }
     configuration.onVideoAddressChange = announceAddress
+    configuration.notificationSettingsFile = toolsDirectory.appendingPathComponent("secrets/config.json")
     server = try await NVRServer.start(configuration)
 } catch let error as NVRStartError {
     fail(error.description)
