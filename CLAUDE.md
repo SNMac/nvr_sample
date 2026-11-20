@@ -13,10 +13,10 @@ TRUEN 인턴 평가 Project 3의 NVR 샘플 앱이다. Flutter로 화면을 그�
 | `docs/design/tokens.md` | 색·글자·간격 값, 조작 규칙(오버레이, 타임라인, 배지) | 화면을 그릴 때 |
 | `docs/adr/` | 구조 결정의 이유 | 결정을 바꾸고 싶을 때 |
 | `README.md` | 범위: 실제로 동작하는 것, 모의 데이터, 만들지 않는 것 | 기능을 더하거나 뺄지 판단할 때 |
-| `docs/구현/` | 기술 방식: `영상-소스.md`(HLS 구성, 시각 → 재생 위치), `녹화.md`, `플랫폼-채널.md`(Flutter↔Native 채널, 최소 iOS·API 표), `측정.md` | 그 영역을 구현할 때 |
+| `docs/구현/` | 기술 방식: `영상-소스.md`(HLS 구성, 시각 → 재생 위치), `녹화.md`, `플랫폼-채널.md`(Flutter↔Native 채널, 최소 iOS·API 표), `측정.md`, `서버-앱-계약.md`(Mac mini 도구와 앱이 만나는 곳의 지도) | 그 영역을 구현할 때 |
 | `tools/README.md` | 시연용 Mac mini 도구(실시간 송출, 관리자 페이지, APNs 발송, 보안 원칙) | `tools/`를 만들 때 |
 
-과제 진행 관리(시연 시나리오, 정하지 않은 것 목록, 진행 상황)는 저장소 밖 Obsidian 볼트의 구현 계획에 있다: `/Users/snmac/Library/Mobile Documents/iCloud~md~obsidian/Documents/Truen Vault/인턴평가-NVR 앱/Project3. NVR 샘플앱 구현/NVR 샘플 앱 구현 계획.md`.
+과제 진행 관리(시연 시나리오, 정하지 않은 것 목록, 진행 상황)는 저장소 밖 Obsidian 볼트의 구현 계획에 있다: `/Users/snmac/Library/Mobile Documents/iCloud~md~obsidian/Documents/Truen Vault/인턴평가-NVR 샘플앱/Project3. NVR 샘플앱 구현/NVR 샘플 앱 구현 계획.md`.
 
 ## 화면 설계(Figma)
 

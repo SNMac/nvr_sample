@@ -50,7 +50,7 @@ TRUEN NVR·카메라를 구매한 고객사가 쓰는 모바일 앱의 샘플이
 | [`GLOSSARY.md`](GLOSSARY.md) | 용어. 화면 문구와 코드 이름이 따른다 |
 | [`docs/spec/`](docs/spec/00-공통.md) | 기능명세서: 화면·기능별 동작과 완료 기준, 모의 데이터 모양 |
 | [`docs/design/tokens.md`](docs/design/tokens.md) | 색·글자·간격 값과 조작 규칙 |
-| [`docs/구현/`](docs/구현/) | 기술 방식: [영상 소스](docs/구현/영상-소스.md), [녹화](docs/구현/녹화.md), [플랫폼·채널](docs/구현/플랫폼-채널.md), [측정](docs/구현/측정.md) |
+| [`docs/구현/`](docs/구현/) | 기술 방식: [영상 소스](docs/구현/영상-소스.md), [녹화](docs/구현/녹화.md), [플랫폼·채널](docs/구현/플랫폼-채널.md), [측정](docs/구현/측정.md), [서버-앱 계약](docs/구현/서버-앱-계약.md) |
 | [`docs/adr/`](docs/adr/) | 구조 결정의 이유 |
 | [`tools/`](tools/README.md) | 시연용 Mac mini 도구(실시간 송출, 지난 날 VOD, 알림 발송) |
 
