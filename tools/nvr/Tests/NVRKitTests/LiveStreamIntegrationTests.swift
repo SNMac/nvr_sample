@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import NVRKit
 import Testing
 
@@ -91,6 +92,36 @@ struct LiveStreamIntegrationTests {
         #expect(Set(segmentNames).count == segmentNames.count, "조각 이름이 겹침: \(segmentNames)")
     }
 
+    @Test("testsrc를 송출하면 곧 still.jpg가 생기고 640×360 JPEG로 읽힌다")
+    func stillImage() async throws {
+        let ffmpeg = try #require(findExecutable("ffmpeg"), "PATH에 ffmpeg가 없습니다")
+        let env = try TestEnvironment()
+        try makeTestSource(ffmpeg: ffmpeg, to: env.mediaDirectory.appendingPathComponent("testsrc.mp4"))
+        try env.writeManifest(file: "testsrc.mp4")
+        let server = try await NVRServer.start(env.configuration(ffmpeg: URL(fileURLWithPath: ffmpeg)))
+        defer { server.stop() }
+        let port = server.videoPort
+
+        // 정지 이미지는 켜자마자 한 장 나온다(그 뒤로는 1분마다).
+        var still: RawResponse?
+        let appeared = try await eventually(timeout: 10) {
+            still = try RawHTTP.get("/live/nvr-1/ch1/still.jpg", port: port)
+            return still?.status == 200
+        }
+        try #require(appeared, "10초 안에 still.jpg가 생기지 않았습니다")
+        let response = try #require(still)
+
+        #expect(response.header("Content-Type") == "image/jpeg")
+        #expect(response.header("Last-Modified") != nil)
+        // 다 쓴 JPEG만 내준다: SOI(FF D8 FF)로 시작해 EOI(FF D9)로 끝난다.
+        #expect(response.body.starts(with: [0xFF, 0xD8, 0xFF]))
+        #expect(response.body.suffix(2).elementsEqual([0xFF, 0xD9]))
+        let source = try #require(CGImageSourceCreateWithData(response.body as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(image.width == 640)
+        #expect(image.height == 360)
+    }
+
     private func body(_ response: RawResponse) throws -> String {
         try #require(response.status == 200)
         return String(decoding: response.body, as: UTF8.self)
@@ -108,26 +139,5 @@ struct LiveStreamIntegrationTests {
         }
         Issue.record("\(path)에 조각 \(segments)개가 생기지 않았습니다")
         throw CancellationError()
-    }
-
-    /// ffmpeg 내장 테스트 영상(`lavfi testsrc`)으로 1080p·30fps 원본을 만든다.
-    private func makeTestSource(ffmpeg: String, to url: URL) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: ffmpeg)
-        process.arguments = [
-            "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=30", "-t", "5",
-            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", url.path,
-        ]
-        try process.run()
-        process.waitUntilExit()
-        try #require(process.terminationStatus == 0)
-    }
-
-    private func findExecutable(_ name: String) -> String? {
-        let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        return (path.split(separator: ":").map(String.init) + ["/opt/homebrew/bin", "/usr/local/bin"])
-            .map { "\($0)/\(name)" }
-            .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 }

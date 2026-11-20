@@ -8,8 +8,17 @@ public struct NVRConfiguration: Sendable {
     public var videoHost: @Sendable () throws -> String
     /// 영상 서버 포트. 0이면 빈 포트를 고른다(테스트용).
     public var videoPort: UInt16
-    /// 관리자 페이지 포트(127.0.0.1에만 연다). 0이면 빈 포트를 고른다(테스트용).
+    /// 관리자 페이지 포트. 127.0.0.1에 열고, 원격 모드면 Wi‑Fi 주소의 같은 포트에도 연다. 0이면 빈 포트를 고른다(테스트용).
     public var adminPort: UInt16
+    /// 원격 모드(`--remote-admin`)에서 관리자 페이지를 더 여는 IPv4 주소를 읽는다(보통 Wi‑Fi 인터페이스의 주소).
+    /// nil이면 원격 모드가 아니다(127.0.0.1에만 연다). 영상 서버 주소처럼 `addressCheckInterval`마다 다시 읽어
+    /// 바뀌면 같은 포트로 다시 열고, 주소가 없으면 원격 쪽만 닫는다. 지금 주소는 `Host` 허용 목록에도 들어간다.
+    public var remoteAdminHost: (@Sendable () throws -> String)?
+    /// 관리자 페이지에 들어올 수 있는 원격 주소의 서브넷. 요청마다 부른다(주소가 바뀌어도 따라가게).
+    /// 원격 모드면 127.0.0.1에 Wi‑Fi 서브넷을 더한다.
+    public var adminAllowedSubnets: @Sendable () -> [IPv4Subnet] = { [.loopback] }
+    /// 켠 뒤 원격 관리자 페이지 주소가 바뀌면 부른다. 새 `주소:포트`, 주소가 사라져 닫았으면 nil.
+    public var onRemoteAdminAddressChange: @Sendable (String?) -> Void = { _ in }
     /// HLS 출력 폴더(`hls/`). 영상 서버는 이 폴더 안만 내준다.
     public var hlsRoot: URL
     /// 샘플 원본 폴더(`media/`).

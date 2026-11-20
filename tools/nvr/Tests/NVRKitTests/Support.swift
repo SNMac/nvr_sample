@@ -68,6 +68,13 @@ struct TestEnvironment {
         try writeFakeFFmpeg("exit 1")
     }
 
+    /// 가짜 ffmpeg를 인자를 기록한 뒤 `status`로 곧바로 끝나는 것으로 바꾼다(끝까지 변환하는 지난 날 VOD ffmpeg).
+    func useFinishingFFmpeg(
+        filters: [String] = ["drawtext"], encoders: [String] = ["hevc_videotoolbox", "libx265"], status: Int32 = 0
+    ) throws {
+        try writeFakeFFmpeg("exit \(status)", filters: filters, encoders: encoders)
+    }
+
     /// 인자 기록은 임시 파일에 다 쓴 뒤 이름을 바꾼다. 테스트가 쓰는 도중의 기록을 읽지 않도록.
     /// `-filters`·`-encoders` 물음에는 진짜 ffmpeg 모양(" <플래그> <이름> <설명>")으로 답하고 끝난다.
     /// 이 물음은 송출이 아니므로 인자 기록을 남기지 않는다.

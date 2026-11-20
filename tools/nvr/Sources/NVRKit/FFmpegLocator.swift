@@ -23,6 +23,12 @@ public enum FFmpegLocator {
         else { throw NVRStartError.encoderMissing(path: ffmpegPath, encoder: LiveStreamArguments.encoder) }
     }
 
+    /// 지난 날 VOD 변환에 쓰는 소프트웨어 H.265 인코더가 있는지 확인한다.
+    static func requireVODEncoder(ffmpegPath: String) throws {
+        guard try list("-encoders", ffmpegPath: ffmpegPath).contains(VODArguments.encoder)
+        else { throw NVRStartError.vodEncoderMissing(path: ffmpegPath, encoder: VODArguments.encoder) }
+    }
+
     /// `ffmpeg -filters`·`-encoders` 목록의 이름들. 각 줄은 "<플래그> <이름> <설명>" 모양이다.
     private static func list(_ option: String, ffmpegPath: String) throws -> Set<String> {
         let process = Process()
