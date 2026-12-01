@@ -1,13 +1,14 @@
-import Flutter
+import Foundation
 import Testing
-import UIKit
+
+@testable import Runner
 
 struct RunnerTests {
 
-  func testExample() {
-    // If you add code to the Runner application, consider adding tests here.
-    // See https://developer.apple.com/xcode/swift-testing/ for more information about using
-    // Swift Testing.
+  @Test func 기기_토큰_줄은_바이트마다_두_자리_16진수다() {
+    let deviceToken = Data([0x00, 0x0f, 0xa1, 0xff])
+
+    #expect(deviceTokenLine(deviceToken) == "APNs 기기 토큰: 000fa1ff")
   }
 
 }
