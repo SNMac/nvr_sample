@@ -41,6 +41,7 @@ Flutter 3.50.0으로 만든 프로젝트다. 전역 `flutter`(3.47.9)는 pubspec
 fvm flutter pub get
 fvm flutter analyze
 fvm flutter test
+xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'   # RunnerTests(Swift Testing). iPhone 17 Pro는 iOS 26.5 런타임에만 있어 OS를 빼면 기기를 못 찾는다
 fvm flutter run -d <기기 id> --dart-define=NVR_HOST=<Mac mini Wi‑Fi 주소>:8080   # 기기 목록: fvm flutter devices
 fvm flutter run --dart-define=MEASURE=true   # 측정 모드(연결 시간 표시)
 ```
