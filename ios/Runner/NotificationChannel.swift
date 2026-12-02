@@ -28,7 +28,7 @@ enum NotificationChannel {
         if let error {
           result(
             FlutterError(
-              code: "requestPermission", message: error.localizedDescription, details: nil))
+              code: "permissionRequestFailed", message: error.localizedDescription, details: nil))
           return
         }
         if granted {
@@ -38,9 +38,4 @@ enum NotificationChannel {
       }
     }
   }
-}
-
-/// 콘솔에 찍는 기기 토큰 한 줄. 시연자가 Mac mini 관리자 페이지 「설정」에 붙여 넣는다.
-func deviceTokenLine(_ deviceToken: Data) -> String {
-  "APNs 기기 토큰: " + deviceToken.map { String(format: "%02x", $0) }.joined()
 }
