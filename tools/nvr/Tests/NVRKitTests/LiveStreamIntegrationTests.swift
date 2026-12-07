@@ -102,7 +102,7 @@ struct LiveStreamIntegrationTests {
         defer { server.stop() }
         let port = server.videoPort
 
-        // 정지 이미지는 켜자마자 한 장 나온다(그 뒤로는 1분마다).
+        // 썸네일은 켜자마자 한 장 나온다(그 뒤로는 1분마다).
         var still: RawResponse?
         let appeared = try await eventually(timeout: 10) {
             still = try RawHTTP.get("/live/nvr-1/ch1/still.jpg", port: port)

@@ -226,8 +226,8 @@ enum LiveStreamArguments {
 
     static func make(source: URL, outputDirectory: URL) -> [String] {
         let out = outputDirectory.path
-        // OSD(송출 순간의 시각)를 박은 장면을 셋으로 나눠 1080, 480, 정지 이미지로 보낸다.
-        // 정지 이미지는 켜자마자 한 장, 그 뒤 1분마다 한 장이다. round=up이 아니면 첫 장이 30초 뒤에야 나온다.
+        // OSD(송출 순간의 시각)를 박은 장면을 셋으로 나눠 1080, 480, 썸네일로 보낸다.
+        // 썸네일은 켜자마자 한 장, 그 뒤 1분마다 한 장이다. round=up이 아니면 첫 장이 30초 뒤에야 나온다.
         let filter = HLSLadder.filter(
             clock: "%{localtime\\:%T}",
             branches: [("vstill", "fps=fps=1/60:round=up,scale=640:360[still]")])
@@ -255,7 +255,7 @@ enum LiveStreamArguments {
                 "-hls_list_size", "900",
                 "-hls_flags", "delete_segments+append_list+program_date_time+independent_segments+omit_endlist",
             ] + HLSLadder.outputArguments(outputDirectory) + [
-                // 정지 이미지. 앞의 HLS 출력 옵션이 섞이지 않도록 HLS 출력 뒤에 둔다.
+                // 썸네일. 앞의 HLS 출력 옵션이 섞이지 않도록 HLS 출력 뒤에 둔다.
                 // mjpeg 인코더의 프레임 스레딩은 이미지를 쥐고 있다가 끌 때에야 내놓으므로 스레드를 하나로 둔다.
                 // 한 파일을 덮어쓰되, 앱이 반쯤 쓴 파일을 받지 않게 임시 파일에 쓴 뒤 이름을 바꾼다.
                 "-map", "[still]", "-c:v", "mjpeg", "-q:v", "3", "-threads", "1",

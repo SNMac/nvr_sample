@@ -66,14 +66,14 @@ struct LiveStreamTests {
 
         let args = try #require(try await env.ffmpegLaunches(expected: 1).values.first)
 
-        // 송출 영상과 같은 OSD를 거친 뒤 셋으로 나눈다. 정지 이미지는 켜자마자 한 장, 그 뒤 1분마다.
+        // 송출 영상과 같은 OSD를 거친 뒤 셋으로 나눈다. 썸네일은 켜자마자 한 장, 그 뒤 1분마다.
         let filter = try #require(args.value(after: "-filter_complex"))
         let osd = try #require(filter.range(of: "drawtext"))
         let split = try #require(filter.range(of: "split=3"))
         #expect(osd.lowerBound < split.lowerBound)
         #expect(filter.contains("fps=fps=1/60:round=up"))
         #expect(filter.contains("scale=640:360[still]"))
-        // 정지 이미지 출력은 HLS 출력 뒤에 붙는다.
+        // 썸네일 출력은 HLS 출력 뒤에 붙는다.
         let hlsOutput = try #require(args.firstIndex(of: env.hlsRoot.appendingPathComponent(
             "live/nvr-1/ch1/%v/index.m3u8").path))
         let still = Array(args[(hlsOutput + 1)...])

@@ -26,7 +26,7 @@ struct VideoServer: Sendable {
 
         var headers = [("Content-Type", Self.contentType(for: file.pathExtension))]
         if Self.isStill(file) {
-            // 정지 이미지는 1분마다 새 장면으로 덮어쓴다. 앱은 Last-Modified를 그 장면의 시각으로 쓴다(F-장치-02).
+            // 썸네일은 1분마다 새 장면으로 덮어쓴다. 앱은 Last-Modified를 그 장면의 시각으로 쓴다(F-장치-02).
             headers.append(("Last-Modified", Self.httpDate(modified)))
             headers.append(("Cache-Control", "no-cache"))
         }
@@ -65,7 +65,7 @@ struct VideoServer: Sendable {
     }
 
     /// 일반 파일의 내용과 수정 시각(초 단위로 내림). 폴더나 없는 파일이면 nil.
-    /// 둘을 연 파일 하나에서 읽는다. 그 사이 ffmpeg가 정지 이미지를 새 파일로 바꿔 넣어도
+    /// 둘을 연 파일 하나에서 읽는다. 그 사이 ffmpeg가 썸네일을 새 파일로 바꿔 넣어도
     /// 내용과 시각이 서로 다른 장면의 것이 되지 않도록.
     private static func read(_ file: URL) -> (Data, Date)? {
         guard let handle = try? FileHandle(forReadingFrom: file) else { return nil }
@@ -86,7 +86,7 @@ struct VideoServer: Sendable {
         }
     }
 
-    /// 실시간 송출이 채널 폴더에 쓰는 정지 이미지(`still.jpg`).
+    /// 실시간 송출이 채널 폴더에 쓰는 썸네일(`still.jpg`).
     private static func isStill(_ file: URL) -> Bool {
         ["jpg", "jpeg"].contains(file.pathExtension.lowercased())
     }

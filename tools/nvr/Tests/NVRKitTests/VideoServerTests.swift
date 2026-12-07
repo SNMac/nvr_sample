@@ -130,7 +130,7 @@ struct VideoServerTests {
         }
     }
 
-    @Test("정지 이미지는 image/jpeg로, 파일 수정 시각의 Last-Modified와 캐시 금지 헤더를 붙여 내준다")
+    @Test("썸네일은 image/jpeg로, 파일 수정 시각의 Last-Modified와 캐시 금지 헤더를 붙여 내준다")
     func stillImage() async throws {
         let env = try TestEnvironment()
         let file = try env.writeHLSFile("live/nvr-1/ch1/still.jpg", "jpeg bytes")
@@ -149,7 +149,7 @@ struct VideoServerTests {
         #expect(response.body == Data("jpeg bytes".utf8))
     }
 
-    @Test("송출을 멈춘 채널도 정지 이미지는 멈추기 전 마지막 시각 그대로 내준다")
+    @Test("송출을 멈춘 채널도 썸네일은 멈추기 전 마지막 시각 그대로 내준다")
     func stillAfterStop() async throws {
         let env = try TestEnvironment()
         try env.writeChannels([
