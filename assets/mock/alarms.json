@@ -1,0 +1,124 @@
+{
+  "alarms": [
+    {
+      "id": "a-0401",
+      "deviceId": "nvr-2",
+      "channel": 3,
+      "type": "intrusion",
+      "at": { "dayOffset": -5, "time": "22:01:35" },
+      "read": true
+    },
+    {
+      "id": "a-0402",
+      "deviceId": "nvr-1",
+      "channel": 1,
+      "type": "lineCross",
+      "at": { "dayOffset": -5, "time": "22:03:20" },
+      "read": true
+    },
+    {
+      "id": "a-0403",
+      "deviceId": "nvr-2",
+      "channel": 2,
+      "type": "alarmInput",
+      "at": { "dayOffset": -5, "time": "22:05:50" },
+      "read": true
+    },
+    {
+      "id": "a-0404",
+      "deviceId": "nvr-1",
+      "channel": 4,
+      "type": "motion",
+      "at": { "dayOffset": -5, "time": "22:08:10" },
+      "read": true
+    },
+    {
+      "id": "a-0405",
+      "deviceId": "nvr-1",
+      "channel": 3,
+      "type": "motion",
+      "at": { "dayOffset": -3, "time": "09:00:50" },
+      "read": true
+    },
+    {
+      "id": "a-0406",
+      "deviceId": "nvr-2",
+      "channel": 1,
+      "type": "motion",
+      "at": { "dayOffset": -3, "time": "09:02:30" },
+      "read": true
+    },
+    {
+      "id": "a-0407",
+      "deviceId": "nvr-1",
+      "channel": 1,
+      "type": "lineCross",
+      "at": { "dayOffset": -3, "time": "09:04:15" },
+      "read": true
+    },
+    {
+      "id": "a-0408",
+      "deviceId": "nvr-2",
+      "channel": 2,
+      "type": "alarmInput",
+      "at": { "dayOffset": -3, "time": "09:06:40" },
+      "read": true
+    },
+    {
+      "id": "a-0409",
+      "deviceId": "nvr-1",
+      "channel": 2,
+      "type": "intrusion",
+      "at": { "dayOffset": -3, "time": "09:08:20" },
+      "read": true
+    },
+    {
+      "id": "a-0410",
+      "deviceId": "nvr-2",
+      "channel": 3,
+      "type": "lineCross",
+      "at": { "dayOffset": -1, "time": "14:01:25" },
+      "read": true
+    },
+    {
+      "id": "a-0411",
+      "deviceId": "nvr-1",
+      "channel": 3,
+      "type": "motion",
+      "at": { "dayOffset": -1, "time": "14:02:40" },
+      "read": true
+    },
+    {
+      "id": "a-0412",
+      "deviceId": "nvr-2",
+      "channel": 1,
+      "type": "intrusion",
+      "at": { "dayOffset": -1, "time": "14:04:30" },
+      "read": true
+    },
+    {
+      "id": "a-0413",
+      "deviceId": "nvr-1",
+      "channel": 2,
+      "type": "alarmInput",
+      "at": { "dayOffset": -1, "time": "14:06:45" },
+      "read": true
+    },
+    {
+      "id": "a-0414",
+      "deviceId": "nvr-1",
+      "channel": 4,
+      "type": "motion",
+      "at": { "dayOffset": -1, "time": "14:07:55" },
+      "read": false
+    },
+    {
+      "id": "a-0415",
+      "deviceId": "nvr-1",
+      "channel": 2,
+      "type": "intrusion",
+      "at": { "dayOffset": -1, "time": "14:08:50" },
+      "read": false
+    }
+  ]
+}
