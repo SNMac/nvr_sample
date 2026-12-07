@@ -21,7 +21,7 @@ TRUEN 인턴 평가 Project 3의 NVR 샘플 앱이다. Flutter로 화면을 그�
 ## 화면 설계(Figma)
 
 - Figma를 읽고 고칠 때는 figwright를 먼저 쓴다. figwright로 할 수 없는 일에만 공식 Figma 도구(`plugin:figma`)를 쓴다.
-- 파일 'NVR 앱 핵심 화면 설계'(fileKey `aU9CzNLwA6WpgULDU2H1Fg`). '화면' 페이지에 화면 ①~㉛, '설계' 페이지에 토큰 변수와 컴포넌트가 있다.
+- 파일 'NVR 앱 핵심 화면 설계'(fileKey `aU9CzNLwA6WpgULDU2H1Fg`). '화면' 페이지에 화면 1~32, '설계' 페이지에 토큰 변수와 컴포넌트가 있다.
 - 화면별 Figma 노드 id는 `docs/spec/` 각 파일의 화면 표에 있다. 치수·색·글자는 그 노드에서 읽는다(figwright `get_design_context`). 스크린샷으로 값을 재지 않는다.
 - Figma 컴포넌트는 안쪽 여백이 있어 틀 사이 숫자와 보이는 간격이 다르다. tokens.md가 "보이는 간격"으로 정한 값은 그대로 맞춘다.
 - iOS가 그리는 요소(상태 막대, 권한 창, 알림)는 Figma에서 iOS 27 키트로 그렸다. 앱에서 따로 만들지 않는다.
@@ -43,7 +43,6 @@ fvm flutter analyze
 fvm flutter test
 xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'   # RunnerTests(Swift Testing). iPhone 17 Pro는 iOS 26.5 런타임에만 있어 OS를 빼면 기기를 못 찾는다
 fvm flutter run -d <기기 id> --dart-define=NVR_HOST=<Mac mini Wi‑Fi 주소>:8080   # 기기 목록: fvm flutter devices
-fvm flutter run --dart-define=MEASURE=true   # 측정 모드(연결 시간 표시)
 ```
 
 Mac mini 도구(`tools/nvr/`, Swift)는 `cd tools/nvr && swift run nvr`로 켠다. 옵션과 파일 위치는 `tools/README.md`.
