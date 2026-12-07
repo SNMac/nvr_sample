@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'notification_channel.dart';
+
 void main() {
   runApp(const MyApp());
+  // 권한 창에 답하기를 기다리지 않는다. 화면은 창 아래에 먼저 뜬다(F-장치-01).
+  const NotificationChannel().requestPermission();
 }
 
 class MyApp extends StatelessWidget {
