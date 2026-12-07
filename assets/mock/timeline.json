@@ -1,0 +1,534 @@
+{
+  "vods": [
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "url": "http://{host}/vod/nvr-1/ch1/d5-2200/master.m3u8",
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "url": "http://{host}/vod/nvr-1/ch1/d3-0900/master.m3u8",
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "url": "http://{host}/vod/nvr-1/ch1/d1-1400/master.m3u8",
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "url": "http://{host}/vod/nvr-1/ch2/d5-2200/master.m3u8",
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "url": "http://{host}/vod/nvr-1/ch2/d3-0900/master.m3u8",
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "url": "http://{host}/vod/nvr-1/ch2/d1-1400/master.m3u8",
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "url": "http://{host}/vod/nvr-1/ch3/d5-2200/master.m3u8",
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "url": "http://{host}/vod/nvr-1/ch3/d3-0900/master.m3u8",
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "url": "http://{host}/vod/nvr-1/ch3/d1-1400/master.m3u8",
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "url": "http://{host}/vod/nvr-1/ch4/d5-2200/master.m3u8",
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "url": "http://{host}/vod/nvr-1/ch4/d3-0900/master.m3u8",
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" }
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "url": "http://{host}/vod/nvr-1/ch4/d1-1400/master.m3u8",
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "url": "http://{host}/vod/nvr-2/ch1/d5-2200/master.m3u8",
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "url": "http://{host}/vod/nvr-2/ch1/d3-0900/master.m3u8",
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "url": "http://{host}/vod/nvr-2/ch1/d1-1400/master.m3u8",
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "url": "http://{host}/vod/nvr-2/ch2/d5-2200/master.m3u8",
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "url": "http://{host}/vod/nvr-2/ch2/d3-0900/master.m3u8",
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "url": "http://{host}/vod/nvr-2/ch2/d1-1400/master.m3u8",
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "url": "http://{host}/vod/nvr-2/ch3/d5-2200/master.m3u8",
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "url": "http://{host}/vod/nvr-2/ch3/d3-0900/master.m3u8",
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" }
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "url": "http://{host}/vod/nvr-2/ch3/d1-1400/master.m3u8",
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" }
+    }
+  ],
+  "segments": [
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:03:15" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -5, "time": "22:03:15" },
+      "to":   { "dayOffset": -5, "time": "22:04:05" },
+      "type": "vca"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -5, "time": "22:04:05" },
+      "to":   { "dayOffset": -5, "time": "22:07:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -5, "time": "22:07:00" },
+      "to":   { "dayOffset": -5, "time": "22:07:40" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -5, "time": "22:07:40" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:01:30" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -3, "time": "09:01:30" },
+      "to":   { "dayOffset": -3, "time": "09:02:10" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -3, "time": "09:02:10" },
+      "to":   { "dayOffset": -3, "time": "09:04:10" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -3, "time": "09:04:10" },
+      "to":   { "dayOffset": -3, "time": "09:05:00" },
+      "type": "vca"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -3, "time": "09:05:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:03:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -1, "time": "14:05:00" },
+      "to":   { "dayOffset": -1, "time": "14:06:10" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -1, "time": "14:06:10" },
+      "to":   { "dayOffset": -1, "time": "14:06:55" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 1,
+      "from": { "dayOffset": -1, "time": "14:06:55" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:05:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -5, "time": "22:05:00" },
+      "to":   { "dayOffset": -5, "time": "22:05:45" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -5, "time": "22:05:45" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:08:15" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -3, "time": "09:08:15" },
+      "to":   { "dayOffset": -3, "time": "09:09:10" },
+      "type": "vca"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -3, "time": "09:09:10" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:06:40" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -1, "time": "14:06:40" },
+      "to":   { "dayOffset": -1, "time": "14:08:05" },
+      "type": "alarm"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -1, "time": "14:08:05" },
+      "to":   { "dayOffset": -1, "time": "14:08:45" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -1, "time": "14:08:45" },
+      "to":   { "dayOffset": -1, "time": "14:09:40" },
+      "type": "vca"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 2,
+      "from": { "dayOffset": -1, "time": "14:09:40" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:00:45" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "from": { "dayOffset": -3, "time": "09:00:45" },
+      "to":   { "dayOffset": -3, "time": "09:01:50" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "from": { "dayOffset": -3, "time": "09:01:50" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:02:35" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "from": { "dayOffset": -1, "time": "14:02:35" },
+      "to":   { "dayOffset": -1, "time": "14:03:30" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 3,
+      "from": { "dayOffset": -1, "time": "14:03:30" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:08:05" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -5, "time": "22:08:05" },
+      "to":   { "dayOffset": -5, "time": "22:09:00" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -5, "time": "22:09:00" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:03:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -3, "time": "09:03:00" },
+      "to":   { "dayOffset": -3, "time": "09:03:40" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -3, "time": "09:03:40" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:07:50" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -1, "time": "14:07:50" },
+      "to":   { "dayOffset": -1, "time": "14:08:40" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-1", "channel": 4,
+      "from": { "dayOffset": -1, "time": "14:08:40" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:02:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -5, "time": "22:02:00" },
+      "to":   { "dayOffset": -5, "time": "22:02:50" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -5, "time": "22:02:50" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:02:25" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -3, "time": "09:02:25" },
+      "to":   { "dayOffset": -3, "time": "09:03:20" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -3, "time": "09:03:20" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:04:25" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -1, "time": "14:04:25" },
+      "to":   { "dayOffset": -1, "time": "14:05:20" },
+      "type": "vca"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 1,
+      "from": { "dayOffset": -1, "time": "14:05:20" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:05:45" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -5, "time": "22:05:45" },
+      "to":   { "dayOffset": -5, "time": "22:07:10" },
+      "type": "alarm"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -5, "time": "22:07:10" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:06:35" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -3, "time": "09:06:35" },
+      "to":   { "dayOffset": -3, "time": "09:07:50" },
+      "type": "alarm"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -3, "time": "09:07:50" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:00:40" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -1, "time": "14:00:40" },
+      "to":   { "dayOffset": -1, "time": "14:01:20" },
+      "type": "motion"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 2,
+      "from": { "dayOffset": -1, "time": "14:01:20" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "from": { "dayOffset": -5, "time": "22:00:00" },
+      "to":   { "dayOffset": -5, "time": "22:01:30" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "from": { "dayOffset": -5, "time": "22:01:30" },
+      "to":   { "dayOffset": -5, "time": "22:02:25" },
+      "type": "vca"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "from": { "dayOffset": -5, "time": "22:02:25" },
+      "to":   { "dayOffset": -5, "time": "22:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "from": { "dayOffset": -3, "time": "09:00:00" },
+      "to":   { "dayOffset": -3, "time": "09:05:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "from": { "dayOffset": -3, "time": "09:07:00" },
+      "to":   { "dayOffset": -3, "time": "09:10:00" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "from": { "dayOffset": -1, "time": "14:00:00" },
+      "to":   { "dayOffset": -1, "time": "14:01:20" },
+      "type": "normal"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "from": { "dayOffset": -1, "time": "14:01:20" },
+      "to":   { "dayOffset": -1, "time": "14:02:15" },
+      "type": "vca"
+    },
+    {
+      "deviceId": "nvr-2", "channel": 3,
+      "from": { "dayOffset": -1, "time": "14:02:15" },
+      "to":   { "dayOffset": -1, "time": "14:10:00" },
+      "type": "normal"
+    }
+  ]
+}
