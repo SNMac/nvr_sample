@@ -12,38 +12,36 @@ Map<String, dynamic> _read(String name) =>
         as Map<String, dynamic>;
 
 /// 모의 시각을 비교할 수 있는 초로 바꾼다. 날이 다르면 86400초씩 다르다.
-int _seconds(Map<String, dynamic> at) {
-  final [h, m, s] = (at['time'] as String).split(':').map(int.parse).toList();
-  return (at['dayOffset'] as int) * 86400 + h * 3600 + m * 60 + s;
+int _at(int dayOffset, String time) {
+  final [h, m, s] = time.split(':').map(int.parse).toList();
+  return dayOffset * 86400 + h * 3600 + m * 60 + s;
 }
 
-String _channelKey(Map<String, dynamic> item) =>
-    '${item['deviceId']}/ch${item['channel']}';
+int _seconds(Map<String, dynamic> at) =>
+    _at(at['dayOffset'] as int, at['time'] as String);
 
-typedef _Span = ({String channel, int from, int to, String type});
+/// 장치와 채널 번호로 만든 채널 이름. 지난 날 VOD URL의 경로 조각과 같은 모양이다.
+String _channel(Object? deviceId, Object? no) => '$deviceId/ch$no';
 
-_Span _span(Map<String, dynamic> item) => (
-  channel: _channelKey(item),
-  from: _seconds(item['from'] as Map<String, dynamic>),
-  to: _seconds(item['to'] as Map<String, dynamic>),
-  type: (item['type'] as String?) ?? '',
-);
+typedef _Segment = ({String channel, int from, int to, String type});
 
-/// [from]~[to]가 빈틈없이 [spans] 안에 들어가는지. 끝이 맞닿은 구간은 이어진 것으로 본다.
-bool _covers(List<_Span> spans, int from, int to) {
+/// [from]~[to]가 빈틈없이 [segments] 안에 들어가는지. 끝이 맞닿은 구간은 이어진 것으로 본다.
+/// [segments]는 시작 시각 순서여야 한다.
+bool _covers(List<_Segment> segments, int from, int to) {
   var cursor = from;
-  for (final span in spans..sort((a, b) => a.from.compareTo(b.from))) {
-    if (span.from <= cursor && span.to > cursor) cursor = span.to;
+  for (final segment in segments) {
+    if (segment.from <= cursor && segment.to > cursor) cursor = segment.to;
     if (cursor >= to) return true;
   }
   return false;
 }
 
-// 지난 날 VOD: 채널마다 어제 14시, 3일 전 9시, 5일 전 22시부터 10분(02-플레이어, tools/README 「지난 날 VOD」).
-const _windows = [
-  (dayOffset: -1, from: '14:00:00', to: '14:10:00', folder: 'd1-1400'),
-  (dayOffset: -3, from: '09:00:00', to: '09:10:00', folder: 'd3-0900'),
-  (dayOffset: -5, from: '22:00:00', to: '22:10:00', folder: 'd5-2200'),
+// 지난 날 VOD 구간: 채널마다 어제 14시, 3일 전 9시, 5일 전 22시부터 10분
+// (02-플레이어, tools/README 「지난 날 VOD」). folder는 Mac mini의 VOD 폴더 이름이다.
+final _vodWindows = [
+  (from: _at(-1, '14:00:00'), to: _at(-1, '14:10:00'), folder: 'd1-1400'),
+  (from: _at(-3, '09:00:00'), to: _at(-3, '09:10:00'), folder: 'd3-0900'),
+  (from: _at(-5, '22:00:00'), to: _at(-5, '22:10:00'), folder: 'd5-2200'),
 ];
 
 // 알람 유형 → 녹화 유형(03-알림-알람 표).
@@ -63,15 +61,32 @@ void main() {
   final onlineChannels = [
     for (final device in devices['devices'] as List)
       for (final channel in device['channels'] as List)
-        if (channel['online'] == true) '${device['id']}/ch${channel['no']}',
+        if (channel['online'] == true) _channel(device['id'], channel['no']),
   ];
-  final vods = (timeline['vods'] as List).cast<Map<String, dynamic>>();
+  final vods = [
+    for (final item in (timeline['vods'] as List).cast<Map<String, dynamic>>())
+      (
+        channel: _channel(item['deviceId'], item['channel']),
+        from: _seconds(item['from'] as Map<String, dynamic>),
+        to: _seconds(item['to'] as Map<String, dynamic>),
+        url: item['url'] as String,
+      ),
+  ];
   final segments = [
-    for (final item in timeline['segments'] as List)
-      _span(item as Map<String, dynamic>),
+    for (final item
+        in (timeline['segments'] as List).cast<Map<String, dynamic>>())
+      (
+        channel: _channel(item['deviceId'], item['channel']),
+        from: _seconds(item['from'] as Map<String, dynamic>),
+        to: _seconds(item['to'] as Map<String, dynamic>),
+        type: item['type'] as String,
+      ),
   ];
-  List<_Span> segmentsOf(String channel) =>
-      segments.where((s) => s.channel == channel).toList();
+
+  /// 한 채널의 구간을 시작 시각 순서로.
+  List<_Segment> segmentsOf(String channel) =>
+      segments.where((s) => s.channel == channel).toList()
+        ..sort((a, b) => a.from.compareTo(b.from));
 
   test('켜진 채널은 nvr-2 CH4를 뺀 7개다', () {
     expect(onlineChannels, [
@@ -89,25 +104,16 @@ void main() {
     test('VOD는 켜진 채널마다 세 구간이고 Mac mini의 VOD 경로를 가리킨다', () {
       final expected = {
         for (final channel in onlineChannels)
-          for (final w in _windows)
+          for (final w in _vodWindows)
             (
-              channel,
-              'http://{host}/vod/$channel/${w.folder}/master.m3u8',
-              _seconds({'dayOffset': w.dayOffset, 'time': w.from}),
-              _seconds({'dayOffset': w.dayOffset, 'time': w.to}),
+              channel: channel,
+              from: w.from,
+              to: w.to,
+              url: 'http://{host}/vod/$channel/${w.folder}/master.m3u8',
             ),
       };
-      final actual = {
-        for (final vod in vods)
-          (
-            _channelKey(vod),
-            vod['url'],
-            _seconds(vod['from'] as Map<String, dynamic>),
-            _seconds(vod['to'] as Map<String, dynamic>),
-          ),
-      };
       expect(vods, hasLength(21));
-      expect(actual, expected);
+      expect(vods.toSet(), expected);
     });
 
     test('녹화 유형은 normal, motion, vca, alarm 가운데 하나다', () {
@@ -121,21 +127,18 @@ void main() {
     });
 
     test('구간은 그 채널 VOD 안에 있고, 겹치지 않고, 20초 이상이다', () {
-      final vodSpans = vods.map(_span).toList();
       for (final s in segments) {
         expect(
-          vodSpans.any(
+          vods.any(
             (v) => v.channel == s.channel && v.from <= s.from && s.to <= v.to,
           ),
           isTrue,
           reason: 'VOD 밖의 구간: $s',
         );
-        // 지난 쪽으로 튕기면 구간 끝 10초 전으로 가므로 구간이 그보다 길어야 한다(F-플레이어-06).
         expect(s.to - s.from, greaterThanOrEqualTo(20), reason: '짧은 구간: $s');
       }
       for (final channel in onlineChannels) {
-        final spans = segmentsOf(channel)
-          ..sort((a, b) => a.from.compareTo(b.from));
+        final spans = segmentsOf(channel);
         for (var i = 1; i < spans.length; i++) {
           expect(
             spans[i].from,
@@ -147,33 +150,24 @@ void main() {
     });
 
     test('VOD마다 구간이 VOD의 시작에서 시작해 끝에서 끝난다', () {
-      for (final vod in vods.map(_span)) {
-        final inside =
-            segmentsOf(vod.channel)
-                .where((s) => vod.from <= s.from && s.to <= vod.to)
-                .toList()
-              ..sort((a, b) => a.from.compareTo(b.from));
+      for (final vod in vods) {
+        final inside = segmentsOf(vod.channel)
+            .where((s) => vod.from <= s.from && s.to <= vod.to)
+            .toList();
         expect(inside, isNotEmpty, reason: '구간이 없는 VOD: $vod');
         expect(inside.first.from, vod.from, reason: '$vod');
         expect(inside.last.to, vod.to, reason: '$vod');
       }
     });
 
-    test('nvr-1 CH1에만 영상이 없는 시간이 있다(F-플레이어-06 「다른 채널」)', () {
-      final ch1 = segmentsOf('nvr-1/ch1')
-        ..sort((a, b) => a.from.compareTo(b.from));
-      final gaps =
-          [
-            for (var i = 1; i < ch1.length; i++)
-              if (ch1[i].from > ch1[i - 1].to)
-                (from: ch1[i - 1].to, to: ch1[i].from),
-          ].where(
-            (gap) => _windows.any((w) {
-              final from = _seconds({'dayOffset': w.dayOffset, 'time': w.from});
-              final to = _seconds({'dayOffset': w.dayOffset, 'time': w.to});
-              return from < gap.from && gap.to < to;
-            }),
-          );
+    test('4분할에서 nvr-1 CH1 타일만 "영상 없음"이 되는 시각이 어제 VOD에 있다', () {
+      final yesterday = _vodWindows.first;
+      final ch1 = segmentsOf('nvr-1/ch1');
+      final gaps = [
+        for (var i = 1; i < ch1.length; i++)
+          if (ch1[i].from > ch1[i - 1].to)
+            (from: ch1[i - 1].to, to: ch1[i].from),
+      ].where((gap) => yesterday.from < gap.from && gap.to < yesterday.to);
       expect(
         gaps.any(
           (gap) => [
@@ -188,6 +182,7 @@ void main() {
   });
 
   group('alarms.json', () {
+    // 스펙의 "15개 안팎"을 12~18개로 읽는다.
     test('15개 안팎이고 id가 겹치지 않는다', () {
       expect(alarms.length, inInclusiveRange(12, 18));
       expect(alarms.map((a) => a['id']).toSet(), hasLength(alarms.length));
@@ -204,15 +199,16 @@ void main() {
         alarms.map((a) => a['type']).toSet(),
         _recordingTypeOf.keys.toSet(),
       );
-      expect(
-        alarms.map((a) => (a['at'] as Map)['dayOffset']).toSet(),
-        _windows.map((w) => w.dayOffset).toSet(),
-      );
+      expect(alarms.map((a) => (a['at'] as Map)['dayOffset']).toSet(), {
+        -1,
+        -3,
+        -5,
+      });
     });
 
     test('알람은 알맞은 녹화 유형의 구간 안에 있고, 앞뒤 10초에 영상이 있다', () {
       for (final alarm in alarms) {
-        final channel = _channelKey(alarm);
+        final channel = _channel(alarm['deviceId'], alarm['channel']);
         final at = _seconds(alarm['at'] as Map<String, dynamic>);
         final spans = segmentsOf(channel);
         final containing = spans.where((s) => s.from <= at && at < s.to);
@@ -228,6 +224,18 @@ void main() {
           isTrue,
           reason: '앞뒤 10초에 영상이 없는 알람: ${alarm['id']}',
         );
+      }
+    });
+
+    test('normal이 아닌 구간마다 그 안에 모의 알람이 하나 있다', () {
+      for (final s in segments.where((s) => s.type != 'normal')) {
+        final inside = alarms.where((alarm) {
+          final at = _seconds(alarm['at'] as Map<String, dynamic>);
+          return _channel(alarm['deviceId'], alarm['channel']) == s.channel &&
+              s.from <= at &&
+              at < s.to;
+        });
+        expect(inside, hasLength(1), reason: '알람 수가 맞지 않는 구간: $s');
       }
     });
   });
