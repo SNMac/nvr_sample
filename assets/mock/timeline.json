@@ -143,36 +143,12 @@
     {
       "deviceId": "nvr-1", "channel": 1,
       "from": { "dayOffset": -5, "time": "22:04:05" },
-      "to":   { "dayOffset": -5, "time": "22:07:00" },
-      "type": "normal"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 1,
-      "from": { "dayOffset": -5, "time": "22:07:00" },
-      "to":   { "dayOffset": -5, "time": "22:07:40" },
-      "type": "motion"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 1,
-      "from": { "dayOffset": -5, "time": "22:07:40" },
       "to":   { "dayOffset": -5, "time": "22:10:00" },
       "type": "normal"
     },
     {
       "deviceId": "nvr-1", "channel": 1,
       "from": { "dayOffset": -3, "time": "09:00:00" },
-      "to":   { "dayOffset": -3, "time": "09:01:30" },
-      "type": "normal"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 1,
-      "from": { "dayOffset": -3, "time": "09:01:30" },
-      "to":   { "dayOffset": -3, "time": "09:02:10" },
-      "type": "motion"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 1,
-      "from": { "dayOffset": -3, "time": "09:02:10" },
       "to":   { "dayOffset": -3, "time": "09:04:10" },
       "type": "normal"
     },
@@ -197,36 +173,12 @@
     {
       "deviceId": "nvr-1", "channel": 1,
       "from": { "dayOffset": -1, "time": "14:05:00" },
-      "to":   { "dayOffset": -1, "time": "14:06:10" },
-      "type": "normal"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 1,
-      "from": { "dayOffset": -1, "time": "14:06:10" },
-      "to":   { "dayOffset": -1, "time": "14:06:55" },
-      "type": "motion"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 1,
-      "from": { "dayOffset": -1, "time": "14:06:55" },
       "to":   { "dayOffset": -1, "time": "14:10:00" },
       "type": "normal"
     },
     {
       "deviceId": "nvr-1", "channel": 2,
       "from": { "dayOffset": -5, "time": "22:00:00" },
-      "to":   { "dayOffset": -5, "time": "22:05:00" },
-      "type": "normal"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 2,
-      "from": { "dayOffset": -5, "time": "22:05:00" },
-      "to":   { "dayOffset": -5, "time": "22:05:45" },
-      "type": "motion"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 2,
-      "from": { "dayOffset": -5, "time": "22:05:45" },
       "to":   { "dayOffset": -5, "time": "22:10:00" },
       "type": "normal"
     },
@@ -341,18 +293,6 @@
     {
       "deviceId": "nvr-1", "channel": 4,
       "from": { "dayOffset": -3, "time": "09:00:00" },
-      "to":   { "dayOffset": -3, "time": "09:03:00" },
-      "type": "normal"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 4,
-      "from": { "dayOffset": -3, "time": "09:03:00" },
-      "to":   { "dayOffset": -3, "time": "09:03:40" },
-      "type": "motion"
-    },
-    {
-      "deviceId": "nvr-1", "channel": 4,
-      "from": { "dayOffset": -3, "time": "09:03:40" },
       "to":   { "dayOffset": -3, "time": "09:10:00" },
       "type": "normal"
     },
@@ -377,18 +317,6 @@
     {
       "deviceId": "nvr-2", "channel": 1,
       "from": { "dayOffset": -5, "time": "22:00:00" },
-      "to":   { "dayOffset": -5, "time": "22:02:00" },
-      "type": "normal"
-    },
-    {
-      "deviceId": "nvr-2", "channel": 1,
-      "from": { "dayOffset": -5, "time": "22:02:00" },
-      "to":   { "dayOffset": -5, "time": "22:02:50" },
-      "type": "motion"
-    },
-    {
-      "deviceId": "nvr-2", "channel": 1,
-      "from": { "dayOffset": -5, "time": "22:02:50" },
       "to":   { "dayOffset": -5, "time": "22:10:00" },
       "type": "normal"
     },
@@ -467,18 +395,6 @@
     {
       "deviceId": "nvr-2", "channel": 2,
       "from": { "dayOffset": -1, "time": "14:00:00" },
-      "to":   { "dayOffset": -1, "time": "14:00:40" },
-      "type": "normal"
-    },
-    {
-      "deviceId": "nvr-2", "channel": 2,
-      "from": { "dayOffset": -1, "time": "14:00:40" },
-      "to":   { "dayOffset": -1, "time": "14:01:20" },
-      "type": "motion"
-    },
-    {
-      "deviceId": "nvr-2", "channel": 2,
-      "from": { "dayOffset": -1, "time": "14:01:20" },
       "to":   { "dayOffset": -1, "time": "14:10:00" },
       "type": "normal"
     },
@@ -503,12 +419,6 @@
     {
       "deviceId": "nvr-2", "channel": 3,
       "from": { "dayOffset": -3, "time": "09:00:00" },
-      "to":   { "dayOffset": -3, "time": "09:05:00" },
-      "type": "normal"
-    },
-    {
-      "deviceId": "nvr-2", "channel": 3,
-      "from": { "dayOffset": -3, "time": "09:07:00" },
       "to":   { "dayOffset": -3, "time": "09:10:00" },
       "type": "normal"
     },
